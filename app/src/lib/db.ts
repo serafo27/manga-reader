@@ -16,6 +16,8 @@ export interface SeriesRecord {
   newChapters?: string[];
   /** Quando sono comparsi capitoli nuovi l'ultima volta */
   updatedAt?: number;
+  /** Messa in pausa a mano: finisce nello scaffale "In pausa" */
+  paused?: boolean;
 }
 
 /** Capitoli della serie nuova che la copia precedente non aveva */
@@ -157,6 +159,14 @@ export async function setInLibrary(series: Series, inLibrary: boolean): Promise<
   changed();
 }
 
+export async function setPaused(id: string, paused: boolean): Promise<void> {
+  const d = await db();
+  const rec = await d.get("series", id);
+  if (!rec) return;
+  await d.put("series", { ...rec, paused: paused || undefined });
+  changed();
+}
+
 /** La serie è stata aperta: i capitoli nuovi diventano normali */
 export async function markSeen(id: string): Promise<void> {
   const d = await db();
@@ -182,6 +192,15 @@ export async function allProgress(): Promise<ProgressRecord[]> {
 
 export async function getPosition(chapterId: string): Promise<PositionRecord | undefined> {
   return (await db()).get("positions", chapterId);
+}
+
+/** Tutte le pagine raggiunte, dalla più recente: la cronologia di lettura */
+export async function allPositions(): Promise<PositionRecord[]> {
+  return (await (await db()).getAll("positions")).sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
+export async function allSeriesRecords(): Promise<SeriesRecord[]> {
+  return (await db()).getAll("series");
 }
 
 export async function positionsForSeries(seriesId: string): Promise<PositionRecord[]> {

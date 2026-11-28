@@ -9,6 +9,7 @@ import {
   getSeriesRecord,
   markSeen,
   positionsForSeries,
+  setPaused,
   removeBookmark,
   setChaptersRead,
   setInLibrary,
@@ -260,6 +261,21 @@ export function SeriesPage() {
   return (
     <div className="page">
       <BackBar>
+        {inLibrary && (
+          <button
+            className={`icon-btn${record?.paused ? " is-on" : ""}`}
+            aria-pressed={!!record?.paused}
+            aria-label={record?.paused ? "Togli dalla pausa" : "Metti in pausa"}
+            title={record?.paused ? "Togli dalla pausa" : "Metti in pausa"}
+            onClick={async () => {
+              const paused = !record?.paused;
+              await setPaused(id, paused);
+              setFlash(paused ? "Messa in pausa: la trovi nello scaffale In pausa" : "Tolta dalla pausa");
+            }}
+          >
+            <Icon name="pause" size={22} />
+          </button>
+        )}
         <button
           className="icon-btn"
           aria-label={`Condividi ${series.title}`}

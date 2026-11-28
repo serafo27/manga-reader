@@ -4,7 +4,10 @@ import { Icon } from "../components/Icon";
 import { SeriesCard } from "../components/SeriesCard";
 import { Welcome } from "../components/Welcome";
 import { Resume, type ResumeItem } from "../components/Resume";
-import { getLibraryView, getResumeStyle, saveLibraryView, type LibraryView } from "../lib/config";
+import { History } from "../components/History";
+import { OptionsSheet } from "../components/OptionsSheet";
+import { getLibrarySort, getLibraryView, getResumeStyle, saveLibrarySort, saveLibraryView, type LibraryView } from "../lib/config";
+import { matchesQuery, SHELVES, shelfOf, SORTS, sortSeries, type LibrarySort, type Shelf } from "../lib/shelves";
 import { allBookmarks, allProgress, librarySeries, type ProgressRecord, type SeriesRecord } from "../lib/db";
 import { checkForUpdates } from "../lib/updates";
 import { useDb } from "../lib/hooks";
@@ -27,14 +30,21 @@ function readingInfo(series: Series, progress?: ProgressRecord) {
   return { meta: current ? current.title : `${chapters.length} capitoli`, ratio, current };
 }
 
-const VIEWS = [
-  { id: "large", label: "Griglia grande", icon: "gridLarge" },
-  { id: "small", label: "Griglia piccola", icon: "gridSmall" },
-  { id: "list", label: "Lista", icon: "list" },
-] as const;
+const VIEWS: { id: LibraryView; label: string }[] = [
+  { id: "large", label: "Griglia grande" },
+  { id: "small", label: "Griglia piccola" },
+  { id: "list", label: "Lista" },
+];
+
+/** Da quante serie in su compare la ricerca nella libreria */
+const SEARCH_FROM = 6;
 
 export function Library() {
-  const [tab, setTab] = useState<"series" | "bookmarks">("series");
+  const [tab, setTab] = useState<"series" | "bookmarks" | "history">("series");
+  const [shelf, setShelf] = useState<Shelf | "all">("all");
+  const [sort, setSort] = useState<LibrarySort>(getLibrarySort);
+  const [query, setQuery] = useState("");
+  const [options, setOptions] = useState(false);
   const [view, setView] = useState<LibraryView>(getLibraryView);
   const chooseView = (v: LibraryView) => {
     setView(v);
@@ -63,6 +73,15 @@ export function Library() {
 
   if (!data) return null;
   const showWelcome = welcome || data.length === 0;
+
+  // Scaffale di ogni serie, quante per scaffale, e cosa mostrare con filtro, ricerca e ordine scelti
+  const withShelf = data.map((s) => ({ ...s, shelf: shelfOf(s, s.progress) }));
+  const counts = new Map<Shelf, number>();
+  for (const s of withShelf) counts.set(s.shelf, (counts.get(s.shelf) ?? 0) + 1);
+  const visible = sortSeries(
+    withShelf.filter((s) => (shelf === "all" || s.shelf === shelf) && matchesQuery(s, query)),
+    sort,
+  );
 
   // Le ultime 3 serie con un vero punto di lettura (non solo capitoli segnati come letti)
   const recent: ResumeItem[] = [];
@@ -100,39 +119,62 @@ export function Library() {
       {showWelcome && <Welcome libraryIds={libraryIds} />}
 
       {(data.length > 0 || (bookmarks?.length ?? 0) > 0) && (
-        <div className="list-head" style={{ marginTop: showWelcome ? 24 : 0, marginBottom: 14 }}>
+        <div className="list-head" style={{ marginTop: showWelcome ? 24 : 0, marginBottom: 10 }}>
           <div className="segmented" role="tablist" aria-label="Libreria">
             <button role="tab" aria-selected={tab === "series"} onClick={() => setTab("series")}>
               Serie{data.length ? ` (${data.length})` : ""}
             </button>
             <button role="tab" aria-selected={tab === "bookmarks"} onClick={() => setTab("bookmarks")}>
-              Segnalibri{bookmarks?.length ? ` (${bookmarks.length})` : ""}
+              Segnalibri
+            </button>
+            <button role="tab" aria-selected={tab === "history"} onClick={() => setTab("history")}>
+              Cronologia
             </button>
           </div>
           {tab === "series" && data.length > 0 && (
-            <div className="segmented view-switch" role="radiogroup" aria-label="Visualizzazione">
-              {VIEWS.map((v) => (
-                <button
-                  key={v.id}
-                  role="radio"
-                  aria-checked={view === v.id}
-                  aria-label={v.label}
-                  title={v.label}
-                  onClick={() => chooseView(v.id)}
-                >
-                  <Icon name={v.icon} size={16} />
-                </button>
-              ))}
-            </div>
+            <button className="icon-btn" onClick={() => setOptions(true)} aria-label="Ordine e vista">
+              <Icon name="sort" size={20} />
+            </button>
+          )}
+        </div>
+      )}
+
+      {tab === "series" && data.length > 0 && (
+        <div className="library-filters">
+          <div className="shelf-chips" role="radiogroup" aria-label="Scaffale">
+            <button className="chip" role="radio" aria-checked={shelf === "all"} onClick={() => setShelf("all")}>
+              Tutte
+            </button>
+            {SHELVES.filter((s) => counts.get(s.id)).map((s) => (
+              <button key={s.id} className="chip" role="radio" aria-checked={shelf === s.id} onClick={() => setShelf(s.id)}>
+                {s.label} <span className="chip-count">{counts.get(s.id)}</span>
+              </button>
+            ))}
+          </div>
+          {data.length >= SEARCH_FROM && (
+            <label className="library-search">
+              <Icon name="search" size={16} />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Cerca nella libreria"
+                aria-label="Cerca nella libreria"
+              />
+            </label>
           )}
         </div>
       )}
 
       {tab === "bookmarks" ? (
         <BookmarkList bookmarks={bookmarks ?? []} showSeries />
-      ) : data.length === 0 ? null : (
+      ) : tab === "history" ? (
+        <History />
+      ) : data.length === 0 ? null : visible.length === 0 ? (
+        <p className="notice">{query ? `Nessuna serie con “${query}”.` : "Nessuna serie in questo scaffale."}</p>
+      ) : (
         <div className={view === "list" ? "series-list" : `grid${view === "small" ? " grid-small" : ""}`}>
-          {data.map((s) => {
+          {visible.map((s) => {
             const info = readingInfo(s.series, s.progress);
             const nuovi = newCount(s, s.progress);
             return (
@@ -150,6 +192,30 @@ export function Library() {
             );
           })}
         </div>
+      )}
+
+      {options && (
+        <OptionsSheet
+          title="Libreria"
+          onClose={() => setOptions(false)}
+          groups={[
+            {
+              title: "Ordina per",
+              value: sort,
+              choices: SORTS,
+              onPick: (id) => {
+                setSort(id as LibrarySort);
+                saveLibrarySort(id as LibrarySort);
+              },
+            },
+            {
+              title: "Vista",
+              value: view,
+              choices: VIEWS,
+              onPick: (id) => chooseView(id as LibraryView),
+            },
+          ]}
+        />
       )}
     </div>
   );

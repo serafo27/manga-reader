@@ -119,6 +119,28 @@ export function saveLibraryView(view: LibraryView): void {
   }
 }
 
+const SORT_KEY = "tankobon.librarySort";
+
+export function getLibrarySort(): LibrarySortId {
+  try {
+    const v = localStorage.getItem(SORT_KEY);
+    return v === "updated" || v === "title" || v === "added" ? v : "recent";
+  } catch {
+    return "recent";
+  }
+}
+
+export function saveLibrarySort(sort: LibrarySortId): void {
+  try {
+    localStorage.setItem(SORT_KEY, sort);
+  } catch {
+    // Senza spazio locale resta valida solo per questa sessione
+  }
+}
+
+/** Uguale a LibrarySort di lib/shelves.ts, ripetuto qui per non creare dipendenze circolari */
+export type LibrarySortId = "recent" | "updated" | "title" | "added";
+
 // ---------- Sezione "Riprendi" ----------
 
 /** carousel (predefinito): tre schede da scorrere; featured: l'ultima in evidenza e le due prima in piccolo */
