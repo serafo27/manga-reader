@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { allChapters, chapterNumber, parseChapterPages, parseSearch, parseSeries, parseSeriesLink } from "./mangaworld";
+import {
+  allChapters,
+  chapterNumber,
+  parseChapterPages,
+  parseSearch,
+  parseSeries,
+  parseSeriesLink,
+  parseTrending,
+} from "./mangaworld";
 
 // Frammenti che riproducono il markup di MangaWorld (novembre 2026)
 const doc = (html: string) => new DOMParser().parseFromString(html, "text/html");
@@ -111,5 +119,53 @@ describe("helper", () => {
     expect(chapterNumber("Capitolo 12.5")).toBe(12.5);
     expect(chapterNumber("Capitolo 007")).toBe(7);
     expect(chapterNumber("Extra")).toBeNull();
+  });
+});
+
+const TOP_ITEM = (rank: number, id: number, slug: string, name: string, type: string, views: string, rating: string) => `
+<li><a class="top-item" href="https://www.mangaworld.me/manga/${id}/${slug}">
+  <span class="top-rank display" aria-hidden="true">${rank}</span>
+  <span class="sr-only">Posizione ${rank}: </span>
+  <span class="top-cover"><img src="https://cdn.mangaworld.me/mangas/${slug}.jpg?1" alt="${name}"></span>
+  <span>
+    <span class="top-name">${name}</span>
+    <span class="top-meta">${type}</span>
+    <span class="top-views"><svg class="icon"></svg><strong>${views}</strong> letture<span class="rating-chip"><svg class="icon"></svg><strong>${rating}</strong></span></span>
+  </span>
+</a></li>`;
+
+const HOME = `
+<section class="panel" aria-labelledby="top-title">
+  <h2 class="panel-title display" id="top-title"><span>Manga del giorno</span> <a href="https://www.mangaworld.me/top">Più letti</a></h2>
+  <div id="top-panel-day" role="tabpanel"><ol class="top-list">
+    ${TOP_ITEM(1, 1708, "one-piece", "One Piece", "Manga", "37,7 mila", "9.34")}
+    ${TOP_ITEM(2, 1972, "martial-peak", "Martial Peak", "Manhua", "10,1 mila", "8.70")}
+  </ol></div>
+  <div id="top-panel-month" role="tabpanel" hidden><ol class="top-list">
+    ${TOP_ITEM(1, 1708, "one-piece", "One Piece", "Manga", "1,2 mln", "9.34")}
+  </ol></div>
+  <div id="top-panel-total" role="tabpanel" hidden><ol class="top-list"></ol></div>
+</section>`;
+
+describe("parseTrending", () => {
+  it("legge le tre classifiche della homepage", () => {
+    const t = parseTrending(doc(HOME));
+    expect(t.day).toHaveLength(2);
+    expect(t.day[1]).toEqual({
+      id: "1972",
+      slug: "martial-peak",
+      title: "Martial Peak",
+      rank: 2,
+      cover: "https://cdn.mangaworld.me/mangas/martial-peak.jpg?1",
+      type: "Manhua",
+      views: "10,1 mila",
+      rating: "8.70",
+    });
+    expect(t.month.map((s) => s.views)).toEqual(["1,2 mln"]);
+    expect(t.total).toEqual([]);
+  });
+
+  it("segnala se il sito cambia e le classifiche spariscono", () => {
+    expect(() => parseTrending(doc("<p>niente</p>"))).toThrow(/classifiche/);
   });
 });

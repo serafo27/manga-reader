@@ -116,6 +116,51 @@ export async function search(keyword: string, page = 1, signal?: AbortSignal): P
   return parseSearch(doc, page);
 }
 
+// ---------- Più letti (classifiche della homepage) ----------
+
+export type TrendPeriod = "day" | "month" | "total";
+export const TREND_PERIODS: TrendPeriod[] = ["day", "month", "total"];
+
+export interface TrendingItem extends SeriesSummary {
+  /** Posizione in classifica, da 1 */
+  rank: number;
+  /** Letture come le scrive il sito, es. "37,7 mila" */
+  views?: string;
+}
+
+export type Trending = Record<TrendPeriod, TrendingItem[]>;
+
+/** Le tre classifiche "Più letti" (oggi, mese, sempre) che la homepage tiene in tre pannelli */
+export function parseTrending(doc: Document): Trending {
+  const read = (period: TrendPeriod): TrendingItem[] => {
+    const items: TrendingItem[] = [];
+    doc.querySelectorAll<HTMLAnchorElement>(`#top-panel-${period} a.top-item`).forEach((a) => {
+      const ids = parseSeriesLink(a.getAttribute("href") ?? "");
+      const title = clean(a.querySelector(".top-name")?.textContent);
+      if (!ids || !title) return;
+      items.push({
+        ...ids,
+        title,
+        rank: Number(clean(a.querySelector(".top-rank")?.textContent)) || items.length + 1,
+        cover: absolute(a.querySelector(".top-cover img")?.getAttribute("src")),
+        type: clean(a.querySelector(".top-meta")?.textContent) || undefined,
+        views: clean(a.querySelector(".top-views > strong")?.textContent) || undefined,
+        rating: clean(a.querySelector(".rating-chip strong")?.textContent) || undefined,
+      });
+    });
+    return items;
+  };
+  const trending = { day: read("day"), month: read("month"), total: read("total") };
+  if (TREND_PERIODS.every((p) => trending[p].length === 0)) {
+    throw new Error("Non ho trovato le classifiche sulla homepage di MangaWorld.");
+  }
+  return trending;
+}
+
+export async function fetchTrending(signal?: AbortSignal): Promise<Trending> {
+  return parseTrending(await fetchDocument(`${MW_BASE}/`, signal));
+}
+
 // ---------- Serie ----------
 
 export function parseSeries(doc: Document, id: string, slug: string): Series {

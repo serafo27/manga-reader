@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Icon } from "../components/Icon";
 import { SeriesCard } from "../components/SeriesCard";
+import { TrendingSection } from "../components/Trending";
 import { addRecentSearch, clearRecentSearches, getRecentSearches } from "../lib/config";
 import { useAsync } from "../lib/hooks";
 import { parseSeriesLink, search, type SearchResult, type SeriesSummary } from "../lib/mangaworld";
@@ -245,6 +246,8 @@ export function SearchPage() {
           </div>
         </section>
       )}
+
+      {!q && <TrendingSection />}
 
       {results.status === "error" && <p className="notice notice-error">{results.error.message}</p>}
       {results.status === "loading" && q && !result && <p className="notice">Cerco “{q}”…</p>}
