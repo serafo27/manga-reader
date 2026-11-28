@@ -25,6 +25,11 @@ const paths = {
   // Lista con una spunta in fondo: "letti in fondo"
   readLast: "M4 6h16M4 11h16M4 16h8M15 16.5l2.2 2.2L21 14.5",
   plus: "M12 5v14M5 12h14",
+  upload: "M12 20V9M7 13.5l5-5 5 5M5 4h14",
+  disk: "M4 6h16v12H4zM8 14h.01M12 14h.01",
+  link: "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
+  key: "M14 10a4 4 0 1 0-3.5 4L9 15.5V18H6.5v2H4v-3l6-6M15.5 8.5h.01",
+  exit: "M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10",
   history: "M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4M12 8v4l3 2",
 } as const;
 

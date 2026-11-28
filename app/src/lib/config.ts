@@ -71,6 +71,16 @@ export function getReadingPrefs(seriesId: string): ReadingPrefs & { perSeries: b
   return { readerMode: stored.readerMode, rtl: stored.rtl, perSeries: false };
 }
 
+/** Le preferenze di lettura valide per tutte le serie (quelle scelte nelle Impostazioni) */
+export function getDefaultReadingPrefs(): ReadingPrefs {
+  const { readerMode, rtl } = readPrefs();
+  return { readerMode, rtl };
+}
+
+export function saveDefaultReadingPrefs(prefs: ReadingPrefs): void {
+  localStorage.setItem(PREFS_KEY, JSON.stringify({ ...readPrefs(), readerMode: prefs.readerMode, rtl: prefs.rtl }));
+}
+
 /** Salva la scelta per tutte le serie, oppure solo per questa */
 export function saveReadingPrefs(seriesId: string, prefs: ReadingPrefs, onlyThisSeries: boolean): void {
   const stored = readPrefs();
