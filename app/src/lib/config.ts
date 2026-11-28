@@ -165,6 +165,48 @@ export function saveChapterListMode(mode: ChapterListMode): void {
   }
 }
 
+// ---------- Luce e doppia pagina nel lettore ----------
+
+/** Filtro sulle pagine: normale, scurito per il buio, seppia */
+export type ReaderLight = "normal" | "dim" | "sepia";
+
+const LIGHT_KEY = "tankobon.readerLight";
+const SPREAD_KEY = "tankobon.spread";
+
+export function getReaderLight(): ReaderLight {
+  try {
+    const v = localStorage.getItem(LIGHT_KEY);
+    return v === "dim" || v === "sepia" ? v : "normal";
+  } catch {
+    return "normal";
+  }
+}
+
+export function saveReaderLight(light: ReaderLight): void {
+  try {
+    localStorage.setItem(LIGHT_KEY, light);
+  } catch {
+    // Senza spazio locale resta valida solo per questa sessione
+  }
+}
+
+/** Due pagine affiancate nella modalità a pagine quando lo schermo è largo (predefinito: sì) */
+export function getSpread(): boolean {
+  try {
+    return localStorage.getItem(SPREAD_KEY) !== "off";
+  } catch {
+    return true;
+  }
+}
+
+export function saveSpread(on: boolean): void {
+  try {
+    localStorage.setItem(SPREAD_KEY, on ? "on" : "off");
+  } catch {
+    // Senza spazio locale resta valida solo per questa sessione
+  }
+}
+
 // ---------- Schermo acceso durante la lettura ----------
 
 const KEEP_AWAKE_KEY = "tankobon.keepAwake";

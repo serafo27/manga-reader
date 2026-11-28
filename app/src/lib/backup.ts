@@ -23,6 +23,8 @@ const SETTING_KEYS = [
   "tankobon.chapterList",
   "tankobon.recent",
   "tankobon.keepAwake",
+  "tankobon.readerLight",
+  "tankobon.spread",
 ];
 
 export interface Backup {

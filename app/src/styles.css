@@ -2147,3 +2147,40 @@ button.settings-row:active {
   font-size: 11px;
   font-weight: 800;
 }
+
+/* Luce delle pagine nel lettore */
+.reader.light-dim img {
+  filter: brightness(0.65);
+}
+.reader.light-sepia img {
+  filter: sepia(0.5) brightness(0.85);
+}
+
+/* Due pagine affiancate (modalità a pagine, schermo largo); da destra a sinistra si invertono */
+.paged-page.is-spread {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.paged-page.is-spread.is-rtl {
+  flex-direction: row-reverse;
+}
+.paged-page.is-spread img {
+  width: 50%;
+}
+/* Le due pagine si toccano al centro, come un volume aperto */
+.paged-page.is-spread img:first-child {
+  object-position: right center;
+}
+.paged-page.is-spread img:last-child {
+  object-position: left center;
+}
+.paged-page.is-spread.is-rtl img:first-child {
+  object-position: left center;
+}
+.paged-page.is-spread.is-rtl img:last-child {
+  object-position: right center;
+}
+.paged-page.is-spread img:only-child {
+  object-position: center;
+}

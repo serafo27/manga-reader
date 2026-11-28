@@ -1,7 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Icon } from "../components/Icon";
-import { getKeepAwake, getReadingPrefs, saveReadingPrefs, type ReadingPrefs } from "../lib/config";
+import {
+  getKeepAwake,
+  getReaderLight,
+  getReadingPrefs,
+  getSpread,
+  saveReaderLight,
+  saveReadingPrefs,
+  saveSpread,
+  type ReaderLight,
+  type ReadingPrefs,
+} from "../lib/config";
 import {
   addBookmark,
   bookmarkId,
@@ -15,7 +25,7 @@ import {
   storeSeries,
 } from "../lib/db";
 import { pageSource } from "../lib/downloads";
-import { useAsync, useDb } from "../lib/hooks";
+import { useAsync, useDb, useMediaQuery } from "../lib/hooks";
 import { allChapters, fetchChapterPages, fetchSeries, type Chapter, type Series } from "../lib/mangaworld";
 import { useWakeLock } from "../lib/wakeLock";
 import { useZoom } from "../lib/zoom";
@@ -28,6 +38,28 @@ interface Loaded {
   sources: string[];
   offline: boolean;
   startPage: number;
+}
+
+// Pagine dei capitoli già chieste al sito, così il capitolo successivo si può precaricare
+const pagesCache = new Map<string, Promise<string[]>>();
+function chapterPages(id: string, slug: string, chapterId: string): Promise<string[]> {
+  let hit = pagesCache.get(chapterId);
+  if (!hit) {
+    hit = fetchChapterPages(id, slug, chapterId);
+    hit.catch(() => pagesCache.delete(chapterId));
+    pagesCache.set(chapterId, hit);
+  }
+  return hit;
+}
+
+/** Prepara il capitolo successivo: elenco delle pagine e prime immagini, se non è già scaricato */
+async function prefetchChapter(id: string, slug: string, chapterId: string): Promise<void> {
+  if (await getDownload(chapterId)) return;
+  const pages = await chapterPages(id, slug, chapterId);
+  pages.slice(0, 3).forEach((src) => {
+    const img = new Image();
+    img.src = src;
+  });
 }
 
 async function load(id: string, slug: string, chapterId: string, askedPage: number | null, signal: AbortSignal): Promise<Loaded> {
@@ -47,7 +79,8 @@ async function load(id: string, slug: string, chapterId: string, askedPage: numb
     if (series) await storeSeries(series);
   }
 
-  const originals = download?.pages ?? (await fetchChapterPages(id, slug, chapterId, signal));
+  const originals = download?.pages ?? (await chapterPages(id, slug, chapterId));
+  signal.throwIfAborted();
   const sources = download ? await Promise.all(originals.map((p) => pageSource(p, true))) : originals;
 
   // Da dove ripartire: la pagina chiesta (un segnalibro), poi quella raggiunta l'ultima volta.
@@ -67,6 +100,8 @@ export function Reader() {
   const state = useAsync((signal) => load(id, slug, chapterId, askedPage, signal), [id, slug, chapterId, askedPage]);
 
   const [prefs, setPrefs] = useState(() => getReadingPrefs(id));
+  const [light, setLight] = useState(getReaderLight);
+  const [spread, setSpread] = useState(getSpread);
   // Lo schermo resta acceso finché il lettore è aperto (si sceglie nelle Impostazioni)
   useWakeLock(getKeepAwake());
   const [sheet, setSheet] = useState(false);
@@ -99,6 +134,12 @@ export function Reader() {
       chapterTitle: list[i]?.title ?? "",
     };
   }, [data?.series, chapterId]);
+
+  // Verso la fine del capitolo si prepara il successivo, così il passaggio è immediato
+  const nearEnd = sources.length > 0 && page >= sources.length - 3;
+  useEffect(() => {
+    if (nearEnd && next && navigator.onLine) prefetchChapter(id, slug, next.id).catch(() => {});
+  }, [nearEnd, next, id, slug]);
 
   // Ricorda sempre la pagina raggiunta: poco dopo ogni cambio, e subito quando esci o chiudi l'app
   const latest = useRef({ page, total: sources.length });
@@ -162,7 +203,7 @@ export function Reader() {
   const title = data?.series?.title ?? "";
 
   return (
-    <div className={`reader${chrome ? " show-chrome" : ""}`}>
+    <div className={`reader light-${light}${chrome ? " show-chrome" : ""}`}>
       <header className="reader-top">
         <button className="icon-btn" onClick={exit} aria-label="Chiudi il reader">
           <Icon name="close" size={20} />
@@ -224,6 +265,7 @@ export function Reader() {
             onTapCenter={() => setChrome((c) => !c)}
             onEnd={() => setEdge("next")}
             onStart={() => prev && setEdge("prev")}
+            spread={spread}
             blocked={edge !== null}
           />
         ))}
@@ -281,6 +323,16 @@ export function Reader() {
           onChange={(p, onlyThis) => {
             saveReadingPrefs(id, p, onlyThis);
             setPrefs(getReadingPrefs(id));
+          }}
+          light={light}
+          onLight={(l) => {
+            setLight(l);
+            saveReaderLight(l);
+          }}
+          spread={spread}
+          onSpread={(on) => {
+            setSpread(on);
+            saveSpread(on);
           }}
           onClose={() => setSheet(false)}
         />
@@ -350,16 +402,30 @@ function EdgeDialog({
   );
 }
 
+const LIGHTS: { id: ReaderLight; label: string }[] = [
+  { id: "normal", label: "Normale" },
+  { id: "dim", label: "Scura" },
+  { id: "sepia", label: "Seppia" },
+];
+
 function ModeSheet({
   seriesTitle,
   prefs,
   onChange,
   onClose,
+  light,
+  onLight,
+  spread,
+  onSpread,
 }: {
   seriesTitle: string;
   prefs: ReadingPrefs & { perSeries: boolean };
   onChange: (p: ReadingPrefs, onlyThisSeries: boolean) => void;
   onClose: () => void;
+  light: ReaderLight;
+  onLight: (l: ReaderLight) => void;
+  spread: boolean;
+  onSpread: (on: boolean) => void;
 }) {
   const set = (p: Partial<ReadingPrefs>) => onChange({ ...prefs, ...p }, prefs.perSeries);
   const paged = prefs.readerMode === "paged";
@@ -421,8 +487,23 @@ function ModeSheet({
                 Tocca al centro per i comandi.
               </span>
             </div>
+            <label className="check">
+              Due pagine affiancate con lo schermo in orizzontale
+              <input type="checkbox" checked={spread} onChange={(e) => onSpread(e.target.checked)} />
+            </label>
           </>
         )}
+
+        <div>
+          <span className="sheet-label">Luce delle pagine</span>
+          <div className="direction" role="radiogroup" aria-label="Luce delle pagine">
+            {LIGHTS.map((l) => (
+              <button key={l.id} role="radio" aria-checked={light === l.id} onClick={() => onLight(l.id)}>
+                {l.label}
+              </button>
+            ))}
+          </div>
+        </div>
 
         {seriesTitle && (
           <label className="check">
@@ -544,6 +625,7 @@ function PagedView({
   onEnd,
   onStart,
   blocked,
+  spread: spreadPref,
 }: {
   pages: string[];
   page: number;
@@ -554,7 +636,13 @@ function PagedView({
   onStart: () => void;
   /** Una finestra è aperta sopra: niente tasti */
   blocked: boolean;
+  /** Due pagine affiancate quando lo schermo è largo */
+  spread: boolean;
 }) {
+  // Due pagine affiancate solo con lo schermo in orizzontale e abbastanza largo
+  const wide = useMediaQuery("(orientation: landscape) and (min-width: 700px)");
+  const spread = spreadPref && wide;
+  const step = spread ? 2 : 1;
   const touch = useRef<{ x: number; y: number } | null>(null);
   const swiped = useRef(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -563,16 +651,19 @@ function PagedView({
   // Ogni pagina nuova parte senza zoom
   useEffect(() => reset(), [page, reset]);
 
-  const forward = useCallback(() => (page < pages.length - 1 ? onPage(page + 1) : onEnd()), [page, pages.length, onPage, onEnd]);
-  const backward = useCallback(() => (page > 0 ? onPage(page - 1) : onStart()), [page, onPage, onStart]);
+  const forward = useCallback(
+    () => (page + step < pages.length ? onPage(page + step) : onEnd()),
+    [page, step, pages.length, onPage, onEnd],
+  );
+  const backward = useCallback(() => (page > 0 ? onPage(Math.max(0, page - step)) : onStart()), [page, step, onPage, onStart]);
 
   // Precarica le pagine successive
   useEffect(() => {
-    pages.slice(page + 1, page + 4).forEach((src) => {
+    pages.slice(page + step, page + step + 4).forEach((src) => {
       const img = new Image();
       img.src = src;
     });
-  }, [page, pages]);
+  }, [page, pages, step]);
 
   // Frecce della tastiera, utili da computer
   useEffect(() => {
@@ -630,8 +721,9 @@ function PagedView({
         else (rtl ? backward : forward)();
       }}
     >
-      <div className="paged-page">
+      <div className={`paged-page${spread ? " is-spread" : ""}${spread && rtl ? " is-rtl" : ""}`}>
         {pages[page] && <img key={pages[page]} src={pages[page]} alt={`Pagina ${page + 1}`} />}
+        {spread && pages[page + 1] && <img key={pages[page + 1]} src={pages[page + 1]} alt={`Pagina ${page + 2}`} />}
       </div>
     </div>
   );

@@ -58,3 +58,17 @@ export function useOnline(): boolean {
   }, []);
   return online;
 }
+
+/** Vero quando la media query è soddisfatta; si aggiorna se cambia (es. rotazione dello schermo) */
+export function useMediaQuery(query: string): boolean {
+  const [matches, setMatches] = useState(() => window.matchMedia?.(query).matches ?? false);
+  useEffect(() => {
+    const mq = window.matchMedia?.(query);
+    if (!mq) return;
+    const on = () => setMatches(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, [query]);
+  return matches;
+}

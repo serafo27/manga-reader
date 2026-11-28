@@ -10,15 +10,20 @@ import {
   getConfig,
   getDefaultReadingPrefs,
   getKeepAwake,
+  getReaderLight,
+  getSpread,
   getLibraryView,
   getRecentSearches,
   getResumeStyle,
   saveChapterListMode,
   saveDefaultReadingPrefs,
   saveKeepAwake,
+  saveReaderLight,
+  saveSpread,
   saveLibraryView,
   saveResumeStyle,
   type LibraryView,
+  type ReaderLight,
   type ReaderMode,
   type ResumeStyle,
 } from "../lib/config";
@@ -42,6 +47,11 @@ const DIRECTIONS: Choice<"rtl" | "ltr">[] = [
   { id: "rtl", label: "Da destra a sinistra", hint: "Come i manga giapponesi" },
   { id: "ltr", label: "Da sinistra a destra", hint: "Come manhwa e fumetti occidentali" },
 ];
+const LIGHTS: Choice<ReaderLight>[] = [
+  { id: "normal", label: "Normale" },
+  { id: "dim", label: "Scura", hint: "Pagine più scure, per leggere al buio" },
+  { id: "sepia", label: "Seppia", hint: "Toni caldi, più riposanti per gli occhi" },
+];
 const RESUME: Choice<ResumeStyle>[] = [
   { id: "carousel", label: "Carosello", hint: "Le ultime tre serie in schede affiancate, da scorrere" },
   { id: "featured", label: "In evidenza", hint: "L'ultima in grande con Continua, le due prima in piccolo" },
@@ -54,7 +64,7 @@ const VIEWS: Choice<LibraryView>[] = [
 
 const labelOf = <T extends string>(list: Choice<T>[], id: T) => list.find((c) => c.id === id)?.label ?? "";
 
-type Sheet = "mode" | "direction" | "resume" | "view" | null;
+type Sheet = "mode" | "direction" | "light" | "resume" | "view" | null;
 
 export function Settings() {
   const navigate = useNavigate();
@@ -63,6 +73,8 @@ export function Settings() {
   const [reading, setReading] = useState(getDefaultReadingPrefs);
   const [chapterList, setChapterList] = useState(getChapterListMode);
   const [keepAwake, setKeepAwake] = useState(getKeepAwake);
+  const [light, setLight] = useState(getReaderLight);
+  const [spread, setSpread] = useState(getSpread);
   const [resume, setResume] = useState(getResumeStyle);
   const [view, setView] = useState(getLibraryView);
   const [recentCount, setRecentCount] = useState(() => getRecentSearches().length);
@@ -83,6 +95,8 @@ export function Settings() {
     setReading(getDefaultReadingPrefs());
     setChapterList(getChapterListMode());
     setKeepAwake(getKeepAwake());
+    setLight(getReaderLight());
+    setSpread(getSpread());
     setResume(getResumeStyle());
     setView(getLibraryView());
     setRecentCount(getRecentSearches().length);
@@ -142,6 +156,17 @@ export function Settings() {
           value={reading.rtl ? "Da destra" : "Da sinistra"}
           onClick={() => setSheet("direction")}
         />
+        <Row
+          icon="pages"
+          label="Due pagine in orizzontale"
+          sub="Nella modalità a pagine, con lo schermo largo"
+          toggle={spread}
+          onClick={() => {
+            setSpread(!spread);
+            saveSpread(!spread);
+          }}
+        />
+        <Row icon="sun" label="Luce delle pagine" value={labelOf(LIGHTS, light)} onClick={() => setSheet("light")} />
         <Row
           icon="readLast"
           label="Capitoli letti in fondo"
@@ -274,6 +299,18 @@ export function Settings() {
             const next = { ...reading, rtl: d === "rtl" };
             setReading(next);
             saveDefaultReadingPrefs(next);
+          }}
+          onClose={() => setSheet(null)}
+        />
+      )}
+      {sheet === "light" && (
+        <ChoiceSheet
+          title="Luce delle pagine"
+          choices={LIGHTS}
+          value={light}
+          onPick={(l) => {
+            setLight(l);
+            saveReaderLight(l);
           }}
           onClose={() => setSheet(null)}
         />
