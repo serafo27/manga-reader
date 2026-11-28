@@ -1,4 +1,4 @@
-import { HashRouter, Navigate, NavLink, Outlet, Route, Routes } from "react-router-dom";
+import { HashRouter, Navigate, NavLink, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { Icon } from "./components/Icon";
 import { getConfig } from "./lib/config";
 import { useOnline, useQueue } from "./lib/hooks";
@@ -10,8 +10,11 @@ import { SeriesPage } from "./pages/Series";
 import { Settings } from "./pages/Settings";
 import { Setup } from "./pages/Setup";
 
+/** Senza proxy si passa dalla configurazione, ricordando dove si voleva andare (es. un link condiviso) */
 function RequireConfig({ children }: { children: React.ReactNode }) {
-  return getConfig() ? <>{children}</> : <Navigate to="/setup" replace />;
+  const location = useLocation();
+  if (getConfig()) return <>{children}</>;
+  return <Navigate to="/setup" replace state={{ from: location.pathname + location.search }} />;
 }
 
 function Shell() {

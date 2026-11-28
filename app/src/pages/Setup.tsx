@@ -1,10 +1,13 @@
 import { useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { DEFAULT_PROXY_URL, getConfig, saveConfig } from "../lib/config";
 import { checkProxy } from "../lib/proxy";
 
 export function Setup() {
   const navigate = useNavigate();
+  const location = useLocation();
+  // La pagina da cui si arrivava (es. una serie aperta da un link condiviso)
+  const from = (location.state as { from?: string } | null)?.from;
   const current = getConfig();
   const [proxyUrl, setProxyUrl] = useState(current?.proxyUrl ?? DEFAULT_PROXY_URL);
   const [token, setToken] = useState(current?.token ?? "");
@@ -19,7 +22,7 @@ export function Setup() {
     try {
       await checkProxy(cfg);
       saveConfig(cfg);
-      navigate("/", { replace: true });
+      navigate(from?.startsWith("/") && !from.startsWith("/setup") ? from : "/", { replace: true });
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -29,9 +32,7 @@ export function Setup() {
 
   return (
     <div className="setup">
-      <div className="setup-mark" aria-hidden="true">
-        T
-      </div>
+      <img className="setup-mark" src={`${import.meta.env.BASE_URL}icon.svg`} alt="" width={64} height={64} />
       <h1 className="setup-title">Tankōbon</h1>
       <p className="setup-lead">Collega il tuo proxy per iniziare a leggere.</p>
       <form className="form" onSubmit={submit}>

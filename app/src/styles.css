@@ -320,15 +320,9 @@ a {
   padding: calc(var(--safe-t) + 14vh) var(--pad) 40px;
 }
 .setup-mark {
-  display: grid;
-  place-items: center;
-  width: 52px;
-  height: 52px;
-  border-radius: 14px;
-  background: var(--surface);
-  color: var(--accent);
-  font-weight: 800;
-  font-size: 26px;
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
 }
 .setup-title {
   margin: 18px 0 2px;
