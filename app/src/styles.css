@@ -2072,3 +2072,43 @@ button.settings-row:active {
 .toast-flash {
   z-index: 35;
 }
+
+/* ---------- Amici (pages/Friends.tsx) ---------- */
+
+.friends-intro {
+  margin: -8px 4px 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.friend-form {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+}
+.invite-card {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--accent);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.invite-card h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+.invite-card p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--dim);
+}
+.invite-link {
+  display: block;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--bg);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  color: var(--text);
+}

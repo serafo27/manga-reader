@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Icon, type IconName } from "../components/Icon";
+import { Icon } from "../components/Icon";
+import { Group, Row } from "../components/SettingsRows";
 import { downloadBackup, importBackup, parseBackup } from "../lib/backup";
 import {
   clearConfig,
@@ -22,7 +23,7 @@ import {
 import { allDownloads } from "../lib/db";
 import { formatBytes } from "../lib/downloads";
 import { useAsync, useDb } from "../lib/hooks";
-import { checkProxy } from "../lib/proxy";
+import { checkProxy, fetchMe } from "../lib/proxy";
 
 interface Choice<T extends string> {
   id: T;
@@ -66,6 +67,8 @@ export function Settings() {
   const downloads = useDb(allDownloads, []);
   const downloadedBytes = (downloads ?? []).reduce((n, d) => n + d.bytes, 0);
   const proxy = useAsync(() => (cfg ? checkProxy(cfg) : Promise.reject(new Error("Nessun proxy"))), []);
+  // Chi sono per il proxy: amministratore (gestisce gli amici) o amico invitato (con un limite)
+  const me = useAsync(() => fetchMe(), []).data;
 
   const fileRef = useRef<HTMLInputElement>(null);
   const [backupMsg, setBackupMsg] = useState<{ text: string; error?: boolean }>();
@@ -108,7 +111,14 @@ export function Settings() {
 
   const proxyHost = cfg ? cfg.proxyUrl.replace(/^https?:\/\//, "") : "";
   const proxyStatus =
-    proxy.status === "loading" ? "Controllo…" : proxy.status === "ok" ? "Attivo" : "Non raggiungibile";
+    proxy.status === "loading"
+      ? "Controllo…"
+      : proxy.status === "ok"
+        ? "Attivo"
+        : // 401: token sbagliato o accesso tolto dall'amministratore
+          /token/i.test(proxy.error.message)
+          ? "Token non valido"
+          : "Non raggiungibile";
 
   return (
     <div className="page settings">
@@ -196,6 +206,17 @@ export function Settings() {
           value={proxyStatus}
           valueTone={proxy.status === "ok" ? "ok" : proxy.status === "error" ? "danger" : undefined}
         />
+        {me?.role === "admin" && me.friends && (
+          <Row icon="users" label="Amici" sub="Inviti e accessi al tuo proxy" onClick={() => navigate("/settings/friends")} chevron />
+        )}
+        {me?.role === "user" && (
+          <Row
+            icon="users"
+            label={`Accesso di ${me.name}`}
+            sub="Richieste al proxy usate oggi"
+            value={`${Math.min(me.usedToday, me.dailyLimit).toLocaleString("it-IT")} di ${me.dailyLimit.toLocaleString("it-IT")}`}
+          />
+        )}
         <Row icon="key" label="Cambia proxy o token" onClick={() => navigate("/setup")} chevron />
         <Row
           icon="exit"
@@ -266,64 +287,6 @@ export function Settings() {
         />
       )}
     </div>
-  );
-}
-
-function Group({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
-  return (
-    <section className="settings-group">
-      <h2 className="settings-group-title">{title}</h2>
-      <div className="settings-card">{children}</div>
-      {note && <p className="settings-note">{note}</p>}
-    </section>
-  );
-}
-
-function Row(p: {
-  icon: IconName;
-  label: string;
-  sub?: string;
-  value?: string;
-  valueTone?: "ok" | "danger";
-  /** Interruttore: acceso o spento */
-  toggle?: boolean;
-  /** Freccia senza valore, per le righe che portano altrove */
-  chevron?: boolean;
-  danger?: boolean;
-  disabled?: boolean;
-  onClick?: () => void;
-}) {
-  const isToggle = p.toggle !== undefined;
-  const body = (
-    <>
-      <span className="settings-icon">
-        <Icon name={p.icon} size={18} />
-      </span>
-      <span className="settings-text">
-        <span className="settings-label">{p.label}</span>
-        {p.sub && <span className="settings-sub">{p.sub}</span>}
-      </span>
-      {isToggle && <span className={`switch${p.toggle ? " is-on" : ""}`} aria-hidden="true" />}
-      {(p.value !== undefined || p.chevron) && (
-        <span className={`settings-value${p.valueTone ? ` is-${p.valueTone}` : ""}`}>
-          {p.value}
-          {p.onClick && <Icon name="chevron" size={16} />}
-        </span>
-      )}
-    </>
-  );
-  const className = `settings-row${p.danger ? " is-danger" : ""}`;
-  if (!p.onClick) return <div className={className}>{body}</div>;
-  return (
-    <button
-      className={className}
-      onClick={p.onClick}
-      disabled={p.disabled}
-      role={isToggle ? "switch" : undefined}
-      aria-checked={isToggle ? p.toggle : undefined}
-    >
-      {body}
-    </button>
   );
 }
 

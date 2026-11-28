@@ -3,6 +3,7 @@ import { Icon } from "./components/Icon";
 import { getConfig } from "./lib/config";
 import { useOnline, useQueue } from "./lib/hooks";
 import { Downloads } from "./pages/Downloads";
+import { Friends } from "./pages/Friends";
 import { Library } from "./pages/Library";
 import { Reader } from "./pages/Reader";
 import { SearchPage } from "./pages/Search";
@@ -63,6 +64,7 @@ export function App() {
           <Route path="search" element={<SearchPage />} />
           <Route path="downloads" element={<Downloads />} />
           <Route path="settings" element={<Settings />} />
+          <Route path="settings/friends" element={<Friends />} />
           <Route path="series/:id/:slug" element={<SeriesPage />} />
         </Route>
         <Route

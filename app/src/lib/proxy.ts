@@ -31,6 +31,7 @@ export async function proxyFetch(url: string, cfg: Config = requireConfig(), sig
     throw new OfflineError();
   }
   if (res.status === 401) throw new AuthError();
+  if (res.status === 429) throw new Error("Hai raggiunto il limite di richieste di oggi: riprova domani.");
   if (!res.ok) throw new Error(`MangaWorld ha risposto con l'errore ${res.status}.`);
   return res;
 }
@@ -54,4 +55,64 @@ export async function checkProxy(cfg: Config): Promise<void> {
   }
   if (res.status === 401) throw new Error("Il token non è corretto.");
   if (!res.ok) throw new Error(`Il proxy ha risposto con l'errore ${res.status}.`);
+}
+
+// ---------- Chi sono e amici invitati ----------
+
+export type Me =
+  | { role: "admin"; name: string; /** Il proxy ha il database degli amici */ friends: boolean }
+  | { role: "user"; name: string; dailyLimit: number; usedToday: number };
+
+export interface Friend {
+  id: string;
+  name: string;
+  dailyLimit: number;
+  usedToday: number;
+  createdAt: number;
+}
+
+async function proxyApi(path: string, init: RequestInit = {}, cfg: Config = requireConfig()): Promise<Response> {
+  let res: Response;
+  try {
+    res = await fetch(`${cfg.proxyUrl}${path}`, {
+      ...init,
+      headers: { Authorization: `Bearer ${cfg.token}`, ...(init.body ? { "Content-Type": "application/json" } : {}) },
+    });
+  } catch {
+    throw new OfflineError();
+  }
+  if (res.status === 401) throw new AuthError();
+  if (!res.ok) throw new Error((await res.text().catch(() => "")) || `Il proxy ha risposto con l'errore ${res.status}.`);
+  return res;
+}
+
+/** Ruolo e consumo di oggi; null con un proxy di versione precedente, che non lo sa dire */
+export async function fetchMe(): Promise<Me | null> {
+  try {
+    return (await (await proxyApi("/me")).json()) as Me;
+  } catch (e) {
+    if (e instanceof AuthError || e instanceof OfflineError) throw e;
+    return null;
+  }
+}
+
+export async function listFriends(): Promise<Friend[]> {
+  return (await proxyApi("/admin/users")).json() as Promise<Friend[]>;
+}
+
+/** Crea l'invito: il token torna solo adesso, il proxy ne conserva solo l'hash */
+export async function createFriend(name: string, dailyLimit: number): Promise<Friend & { token: string }> {
+  return (await proxyApi("/admin/users", { method: "POST", body: JSON.stringify({ name, dailyLimit }) })).json() as Promise<
+    Friend & { token: string }
+  >;
+}
+
+export async function revokeFriend(id: string): Promise<void> {
+  await proxyApi(`/admin/users/${id}`, { method: "DELETE" });
+}
+
+/** Link che configura l'app di un amico: indirizzo del proxy e token nel frammento (non arriva a nessun server) */
+export function inviteLink(proxyUrl: string, token: string): string {
+  const params = new URLSearchParams({ proxy: proxyUrl, token });
+  return `${location.origin}${import.meta.env.BASE_URL}#/setup?${params}`;
 }

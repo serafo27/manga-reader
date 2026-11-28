@@ -63,6 +63,26 @@ Per pubblicarlo serve `wrangler` collegato a quell'account (`npx wrangler whoami
 e aggiungi il vecchio indirizzo a `RETIRED_PROXY_URLS` in `app/src/lib/config.ts`: l'app installata passa da sola
 al nuovo.
 
+## Amici invitati
+
+Il proxy può dare un accesso personale a qualche amico, ognuno con un limite di richieste al giorno,
+revocabile quando vuoi. Il tuo token (`TOKEN`) resta quello dell'amministratore, senza limiti.
+Gli accessi degli amici stanno in un database Cloudflare D1 gratuito, che conserva solo l'hash dei token.
+
+Per attivarlo, una volta sola:
+
+```bash
+cd worker
+npx wrangler d1 create manga-reader          # stampa il database_id
+# in wrangler.toml togli il # dal blocco [[d1_databases]] e incolla l'id
+npx wrangler d1 execute manga-reader --remote --file schema.sql
+npx wrangler deploy
+```
+
+Poi nell'app: **Impostazioni → Connessione → Amici**. Scrivi il nome, scegli il limite e crei un link di invito:
+chi lo apre ha l'app già configurata. Il link contiene il suo token personale e si vede una volta sola.
+Senza database il proxy funziona come prima, solo con il tuo token, e la voce Amici non compare.
+
 ## Note
 
 - L'app su GitHub Pages è pubblica ma vuota: senza il token il proxy risponde 401.
