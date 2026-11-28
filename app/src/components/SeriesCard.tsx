@@ -11,13 +11,18 @@ interface Props {
   progress?: number;
   /** Riga orizzontale con copertina piccola, per la vista a lista */
   row?: boolean;
+  /** Etichetta sulla copertina, es. "3 nuovi" */
+  badge?: string;
 }
 
-export function SeriesCard({ id, slug, title, cover, meta, progress, row = false }: Props) {
+export function SeriesCard({ id, slug, title, cover, meta, progress, row = false, badge }: Props) {
   if (row) {
     return (
       <Link className="series-row" to={`/series/${id}/${slug}`}>
-        <div className="cover">{cover && <img src={cover} alt="" loading="lazy" decoding="async" />}</div>
+        <div className="cover">
+          {cover && <img src={cover} alt="" loading="lazy" decoding="async" />}
+          {badge && <span className="cover-badge">{badge}</span>}
+        </div>
         <div className="series-row-body">
           <h3 className="series-card-title">{title}</h3>
           {meta && <p className="series-card-meta">{meta}</p>}
@@ -35,7 +40,10 @@ export function SeriesCard({ id, slug, title, cover, meta, progress, row = false
   }
   return (
     <Link className="series-card" to={`/series/${id}/${slug}`}>
-      <div className="cover">{cover && <img src={cover} alt="" loading="lazy" decoding="async" />}</div>
+      <div className="cover">
+        {cover && <img src={cover} alt="" loading="lazy" decoding="async" />}
+        {badge && <span className="cover-badge">{badge}</span>}
+      </div>
       <h3 className="series-card-title">{title}</h3>
       {meta && <p className="series-card-meta">{meta}</p>}
       {progress !== undefined && (

@@ -2,7 +2,7 @@
 // segnalibri e capitoli scaricati. Le immagini scaricate stanno nella Cache API (downloads.ts).
 
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
-import type { Series } from "./mangaworld";
+import { allChapters, type Series } from "./mangaworld";
 
 export interface SeriesRecord {
   id: string;
@@ -12,6 +12,19 @@ export interface SeriesRecord {
   addedAt?: number;
   /** Ultimo aggiornamento della copia locale dal sito */
   fetchedAt: number;
+  /** Capitoli comparsi sul sito dall'ultima volta che si è aperta la serie */
+  newChapters?: string[];
+  /** Quando sono comparsi capitoli nuovi l'ultima volta */
+  updatedAt?: number;
+}
+
+/** Capitoli della serie nuova che la copia precedente non aveva */
+export function addedChapters(prev: Series | undefined, next: Series): string[] {
+  if (!prev) return [];
+  const known = new Set(allChapters(prev).map((c) => c.id));
+  return allChapters(next)
+    .filter((c) => !known.has(c.id))
+    .map((c) => c.id);
 }
 
 /** L'ultimo punto letto di una serie, e i capitoli finiti */
@@ -112,7 +125,19 @@ export async function getSeriesRecord(id: string): Promise<SeriesRecord | undefi
 export async function storeSeries(series: Series): Promise<SeriesRecord> {
   const d = await db();
   const prev = await d.get("series", series.id);
-  const rec: SeriesRecord = { ...prev, id: series.id, series, inLibrary: prev?.inLibrary ?? false, fetchedAt: Date.now() };
+  const added = addedChapters(prev?.series, series);
+  // Restano "nuovi" solo i capitoli che la serie ha ancora
+  const existing = new Set(allChapters(series).map((c) => c.id));
+  const newChapters = [...new Set([...(prev?.newChapters ?? []), ...added])].filter((id) => existing.has(id));
+  const rec: SeriesRecord = {
+    ...prev,
+    id: series.id,
+    series,
+    inLibrary: prev?.inLibrary ?? false,
+    fetchedAt: Date.now(),
+    newChapters,
+    updatedAt: added.length ? Date.now() : prev?.updatedAt,
+  };
   await d.put("series", rec);
   changed();
   return rec;
@@ -122,12 +147,22 @@ export async function setInLibrary(series: Series, inLibrary: boolean): Promise<
   const d = await db();
   const prev = await d.get("series", series.id);
   await d.put("series", {
+    ...prev,
     id: series.id,
     series,
     fetchedAt: prev?.fetchedAt ?? Date.now(),
     inLibrary,
     addedAt: inLibrary ? (prev?.addedAt ?? Date.now()) : undefined,
   });
+  changed();
+}
+
+/** La serie è stata aperta: i capitoli nuovi diventano normali */
+export async function markSeen(id: string): Promise<void> {
+  const d = await db();
+  const rec = await d.get("series", id);
+  if (!rec?.newChapters?.length) return;
+  await d.put("series", { ...rec, newChapters: [] });
   changed();
 }
 

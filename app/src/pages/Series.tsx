@@ -7,6 +7,7 @@ import {
   downloadsForSeries,
   getProgress,
   getSeriesRecord,
+  markSeen,
   positionsForSeries,
   removeBookmark,
   setChaptersRead,
@@ -81,6 +82,15 @@ export function SeriesPage() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [selected]);
+
+  // Capitoli usciti dall'ultima visita: si evidenziano finché si resta sulla pagina, poi tornano normali
+  const [fresh, setFresh] = useState<Set<string>>(() => new Set());
+  const newIds = record?.newChapters;
+  useEffect(() => {
+    if (!newIds?.length) return;
+    setFresh((f) => new Set([...f, ...newIds]));
+    void markSeen(id);
+  }, [newIds, id]);
 
   const series = state.data?.series ?? record?.series;
   const chapters = useMemo(() => (series ? allChapters(series) : []), [series]);
@@ -225,6 +235,7 @@ export function SeriesPage() {
       read={read}
       positions={pos}
       currentId={progress?.pageCount ? progress.chapterId : undefined}
+      fresh={fresh}
       downloaded={downloaded}
       jobs={jobs}
       onDownload={(ids) => enqueue(series, ids)}
@@ -601,6 +612,8 @@ interface VolumeProps {
   read: Set<string>;
   positions: Map<string, PositionRecord>;
   currentId?: string;
+  /** Capitoli usciti dall'ultima visita */
+  fresh: Set<string>;
   downloaded: Map<string, unknown>;
   jobs: Map<string, { status: string; done: number; total: number }>;
   onDownload: (chapterIds: string[]) => void;
@@ -679,6 +692,7 @@ function VolumeBlock(p: VolumeProps) {
               job={jobs.get(c.id)}
               position={p.positions.get(c.id)}
               isCurrent={c.id === p.currentId}
+              isNew={p.fresh.has(c.id) && !read.has(c.id)}
               picked={selected ? selected.has(c.id) : null}
               onRead={() => p.onRead(c)}
               onToggleRead={() => p.onToggleRead(c)}
@@ -709,6 +723,8 @@ function ChapterRow(p: {
   job?: { status: string; done: number; total: number };
   position?: PositionRecord;
   isCurrent: boolean;
+  /** Uscito dall'ultima visita alla serie */
+  isNew: boolean;
   /** null fuori dalla modalità selezione */
   picked: boolean | null;
   onRead: () => void;
@@ -750,6 +766,7 @@ function ChapterRow(p: {
         }}
       >
         <span className="chapter-title">{c.title}</span>
+        {p.isNew && <span className="new-badge">Nuovo</span>}
         {c.date && <span className="chapter-date">{shortDate(c.date)}</span>}
       </button>
       {showPage && <span className={`page-badge${isCurrent ? "" : " is-soft"}`}>Pag. {position.page + 1}</span>}

@@ -5,10 +5,17 @@ import { SeriesCard } from "../components/SeriesCard";
 import { Welcome } from "../components/Welcome";
 import { Resume, type ResumeItem } from "../components/Resume";
 import { getLibraryView, getResumeStyle, saveLibraryView, type LibraryView } from "../lib/config";
-import { allBookmarks, allProgress, librarySeries, type ProgressRecord } from "../lib/db";
+import { allBookmarks, allProgress, librarySeries, type ProgressRecord, type SeriesRecord } from "../lib/db";
+import { checkForUpdates } from "../lib/updates";
 import { useDb } from "../lib/hooks";
 import { allChapters, type Series } from "../lib/mangaworld";
 import { BookmarkList } from "./Series";
+
+/** Capitoli nuovi ancora da leggere */
+function newCount(rec: SeriesRecord, progress?: ProgressRecord): number {
+  const read = new Set(progress?.read ?? []);
+  return (rec.newChapters ?? []).filter((id) => !read.has(id)).length;
+}
 
 function readingInfo(series: Series, progress?: ProgressRecord) {
   const chapters = allChapters(series);
@@ -40,6 +47,11 @@ export function Library() {
     return series
       .map((s) => ({ ...s, progress: byId.get(s.id) }))
       .sort((a, b) => (b.progress?.updatedAt ?? b.addedAt ?? 0) - (a.progress?.updatedAt ?? a.addedAt ?? 0));
+  }, []);
+
+  // All'apertura controlla i capitoli nuovi (al massimo ogni qualche ora)
+  useEffect(() => {
+    void checkForUpdates();
   }, []);
 
   // Il benvenuto resta finché si è sulla pagina, anche dopo le prime serie aggiunte col +
@@ -122,6 +134,7 @@ export function Library() {
         <div className={view === "list" ? "series-list" : `grid${view === "small" ? " grid-small" : ""}`}>
           {data.map((s) => {
             const info = readingInfo(s.series, s.progress);
+            const nuovi = newCount(s, s.progress);
             return (
               <SeriesCard
                 key={s.id}
@@ -132,6 +145,7 @@ export function Library() {
                 meta={info.meta}
                 progress={info.ratio}
                 row={view === "list"}
+                badge={nuovi ? `${nuovi} ${nuovi === 1 ? "nuovo" : "nuovi"}` : undefined}
               />
             );
           })}
