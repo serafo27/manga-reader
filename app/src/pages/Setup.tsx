@@ -29,15 +29,16 @@ export function Setup() {
 
   return (
     <div className="setup">
-      <div className="setup-mark tone" aria-hidden="true">
+      <div className="setup-mark" aria-hidden="true">
         T
       </div>
-      <h1 className="display setup-title">Tankōbon</h1>
+      <h1 className="setup-title">Tankōbon</h1>
       <p className="setup-lead">Collega il tuo proxy per iniziare a leggere.</p>
       <form className="form" onSubmit={submit}>
         <label className="field">
           <span>Indirizzo del proxy</span>
           <input
+            className="input"
             type="url"
             inputMode="url"
             autoComplete="off"
@@ -50,6 +51,7 @@ export function Setup() {
         <label className="field">
           <span>Token</span>
           <input
+            className="input"
             type="password"
             autoComplete="current-password"
             required

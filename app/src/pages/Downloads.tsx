@@ -16,26 +16,27 @@ export function Downloads() {
     bySeries.set(d.seriesId, list);
   }
   const total = (downloads ?? []).reduce((n, d) => n + d.bytes, 0);
+  const count = downloads?.length ?? 0;
   const errors = queue.filter((j) => j.status === "error");
 
   return (
     <div className="page">
-      <header className="page-head">
-        <h1 className="display page-title">Download</h1>
+      <header className="topbar">
+        <h1 className="topbar-title">Download</h1>
       </header>
 
-      <div className="storage tone">
-        <strong className="display">{formatBytes(total)}</strong>
+      <div className="storage">
+        <strong>{formatBytes(total)}</strong>
         <span>
-          {downloads?.length === 1 ? "1 capitolo" : `${downloads?.length ?? 0} capitoli`} sul telefono
-          {estimate.data ? `, spazio libero circa ${formatBytes(Math.max(0, estimate.data.quota - estimate.data.usage))}` : ""}
+          {count === 1 ? "1 capitolo" : `${count} capitoli`} sul telefono
+          {estimate.data ? `, circa ${formatBytes(Math.max(0, estimate.data.quota - estimate.data.usage))} liberi` : ""}
         </span>
       </div>
 
       {queue.length > 0 && (
         <section className="block">
           <div className="block-head">
-            <h2 className="section-title">In corso</h2>
+            <h2 className="block-title">In corso</h2>
             {errors.length > 0 && (
               <button className="btn btn-small" onClick={clearErrors}>
                 Togli gli errori
@@ -52,14 +53,14 @@ export function Downloads() {
                   {j.status === "error" ? (
                     <span className="row-error">{j.error}</span>
                   ) : (
-                    <div className="tone-bar">
+                    <div className="bar">
                       <i style={{ width: `${j.total ? (j.done / j.total) * 100 : 2}%` }} />
                     </div>
                   )}
                 </div>
                 {j.status !== "running" && (
                   <button className="icon-btn" onClick={() => cancel(j.chapterId)} aria-label="Annulla">
-                    <Icon name="close" size={20} />
+                    <Icon name="close" size={18} />
                   </button>
                 )}
               </li>
@@ -70,7 +71,7 @@ export function Downloads() {
 
       {bySeries.size === 0 && queue.length === 0 && (
         <div className="empty">
-          <p>Nessun capitolo scaricato. Dalla pagina di una serie tocca l'icona di download su un capitolo o su un volume intero.</p>
+          <p>Nessun capitolo scaricato. Nella pagina di una serie tocca l'icona di download di un capitolo o di un volume.</p>
         </div>
       )}
 
@@ -80,7 +81,7 @@ export function Downloads() {
         return (
           <section key={seriesId} className="block">
             <div className="block-head">
-              <Link className="section-title" to={`/series/${seriesId}/${first.slug}`}>
+              <Link className="block-title" to={`/series/${seriesId}/${first.slug}`}>
                 {first.seriesTitle}
               </Link>
               <button className="btn btn-small" onClick={() => deleteSeriesDownloads(seriesId)}>
@@ -97,7 +98,7 @@ export function Downloads() {
                     </span>
                   </Link>
                   <button className="icon-btn" onClick={() => deleteDownload(d.chapterId)} aria-label={`Elimina ${d.chapterTitle}`}>
-                    <Icon name="trash" size={20} />
+                    <Icon name="trash" size={18} />
                   </button>
                 </li>
               ))}

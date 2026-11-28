@@ -1,19 +1,23 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Icon } from "../components/Icon";
 import { SeriesCard } from "../components/SeriesCard";
-import { allProgress, librarySeries, type ProgressRecord } from "../lib/db";
+import { allBookmarks, allProgress, librarySeries, type ProgressRecord } from "../lib/db";
 import { useDb } from "../lib/hooks";
 import { allChapters, type Series } from "../lib/mangaworld";
+import { BookmarkList } from "./Series";
 
 function readingInfo(series: Series, progress?: ProgressRecord) {
   const chapters = allChapters(series);
   if (!progress) return { meta: `${chapters.length} capitoli`, ratio: undefined, current: undefined };
   const current = chapters.find((c) => c.id === progress.chapterId);
   const ratio = chapters.length ? progress.read.length / chapters.length : 0;
-  return { meta: current ? `Sei al ${current.title.toLowerCase()}` : `${chapters.length} capitoli`, ratio, current };
+  return { meta: current ? current.title : `${chapters.length} capitoli`, ratio, current };
 }
 
 export function Library() {
+  const [tab, setTab] = useState<"series" | "bookmarks">("series");
+  const bookmarks = useDb(allBookmarks, []);
   const data = useDb(async () => {
     const [series, progress] = await Promise.all([librarySeries(), allProgress()]);
     const byId = new Map(progress.map((p) => [p.seriesId, p]));
@@ -24,33 +28,46 @@ export function Library() {
 
   if (!data) return null;
 
-  const [latest] = data.filter((s) => s.progress);
+  const latest = data.find((s) => s.progress);
   const latestInfo = latest && readingInfo(latest.series, latest.progress);
 
   return (
     <div className="page">
-      <header className="page-head">
-        <h1 className="display page-title">Libreria</h1>
+      <header className="topbar">
+        <span className="brand">Tankōbon</span>
         <Link className="icon-btn" to="/settings" aria-label="Impostazioni">
-          <Icon name="settings" />
+          <Icon name="settings" size={20} />
         </Link>
       </header>
 
       {latest && latestInfo?.current && (
-        <Link className="resume tone" to={`/read/${latest.id}/${latest.series.slug}/${latest.progress!.chapterId}`}>
-          <img className="resume-cover" src={latest.series.cover} alt="" />
-          <div className="resume-body">
+        <Link className="resume" to={`/read/${latest.id}/${latest.series.slug}/${latest.progress!.chapterId}`}>
+          {latest.series.cover ? <img className="resume-cover" src={latest.series.cover} alt="" /> : <span className="resume-cover" />}
+          <span className="resume-body">
             <span className="resume-kicker">Riprendi</span>
-            <strong className="display resume-title">{latest.series.title}</strong>
+            <span className="resume-title">{latest.series.title}</span>
             <span className="resume-meta">
               {latestInfo.current.title}, pagina {latest.progress!.page + 1}
             </span>
-          </div>
-          <Icon name="next" />
+          </span>
+          <Icon name="chevron" size={18} />
         </Link>
       )}
 
-      {data.length === 0 ? (
+      <div className="list-head" style={{ marginTop: 0, marginBottom: 14 }}>
+        <div className="segmented" role="tablist" aria-label="Libreria">
+          <button role="tab" aria-selected={tab === "series"} onClick={() => setTab("series")}>
+            Serie{data.length ? ` (${data.length})` : ""}
+          </button>
+          <button role="tab" aria-selected={tab === "bookmarks"} onClick={() => setTab("bookmarks")}>
+            Segnalibri{bookmarks?.length ? ` (${bookmarks.length})` : ""}
+          </button>
+        </div>
+      </div>
+
+      {tab === "bookmarks" ? (
+        <BookmarkList bookmarks={bookmarks ?? []} showSeries />
+      ) : data.length === 0 ? (
         <div className="empty">
           <p>La libreria è vuota. Cerca una serie e aggiungila per ritrovarla qui.</p>
           <Link className="btn btn-primary" to="/search">

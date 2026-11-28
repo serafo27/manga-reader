@@ -1,63 +1,262 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Icon } from "../components/Icon";
 import { SeriesCard } from "../components/SeriesCard";
+import { addRecentSearch, clearRecentSearches, getRecentSearches } from "../lib/config";
 import { useAsync } from "../lib/hooks";
-import { parseSeriesLink, search, type SearchResult } from "../lib/mangaworld";
+import { parseSeriesLink, search, type SearchResult, type SeriesSummary } from "../lib/mangaworld";
+
+// Le risposte di MangaWorld per ogni testo cercato restano in memoria finché l'app è aperta
+const cache = new Map<string, Promise<SearchResult>>();
+function cachedSearch(q: string, page = 1): Promise<SearchResult> {
+  const key = `${q.toLowerCase()}|${page}`;
+  let hit = cache.get(key);
+  if (!hit) {
+    hit = search(q, page);
+    hit.catch(() => cache.delete(key));
+    cache.set(key, hit);
+  }
+  return hit;
+}
+
+/** Il titolo con la parte che corrisponde al testo cercato evidenziata */
+function Highlight({ text, query }: { text: string; query: string }) {
+  const i = text.toLowerCase().indexOf(query.toLowerCase());
+  if (!query || i < 0) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, i)}
+      <mark>{text.slice(i, i + query.length)}</mark>
+      {text.slice(i + query.length)}
+    </>
+  );
+}
+
+const MIN_CHARS = 2;
+const MAX_SUGGESTIONS = 6;
 
 export function SearchPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const q = params.get("q") ?? "";
   const page = Number(params.get("page") ?? "1");
+
   const [input, setInput] = useState(q);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const [suggest, setSuggest] = useState<{ query: string; items: SeriesSummary[]; loading: boolean; error?: string }>({
+    query: "",
+    items: [],
+    loading: false,
+  });
+  const [recent, setRecent] = useState(getRecentSearches);
+  const listId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => setInput(q), [q]);
 
-  const state = useAsync<SearchResult | null>((signal) => (q ? search(q, page, signal) : Promise.resolve(null)), [q, page]);
+  // Autocompletamento: aspetta che smetti di scrivere per un attimo, poi chiede a MangaWorld
+  const term = input.trim();
+  useEffect(() => {
+    setActive(-1);
+    if (term.length < MIN_CHARS || parseSeriesLink(term)) {
+      setSuggest({ query: term, items: [], loading: false });
+      return;
+    }
+    let alive = true;
+    setSuggest((s) => ({ ...s, query: term, loading: true, error: undefined }));
+    const t = setTimeout(() => {
+      cachedSearch(term).then(
+        (r) => alive && setSuggest({ query: term, items: r.items.slice(0, MAX_SUGGESTIONS), loading: false }),
+        (e: Error) => alive && setSuggest({ query: term, items: [], loading: false, error: e.message }),
+      );
+    }, 250);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+  }, [term]);
 
-  function submit(e: React.FormEvent) {
-    e.preventDefault();
-    const value = input.trim();
+  const results = useAsync<SearchResult | null>(() => (q ? cachedSearch(q, page) : Promise.resolve(null)), [q, page]);
+
+  const showSuggestions = open && term.length >= MIN_CHARS && term !== q;
+  const options = useMemo(() => suggest.items, [suggest.items]);
+
+  function runSearch(value: string) {
+    const v = value.trim();
+    setOpen(false);
+    inputRef.current?.blur();
     // Un link di MangaWorld incollato apre direttamente la serie
-    const link = parseSeriesLink(value);
-    if (link && /mangaworld\./.test(value)) {
+    const link = parseSeriesLink(v);
+    if (link && /mangaworld\./.test(v)) {
       navigate(`/series/${link.id}/${link.slug}`);
       return;
     }
-    setParams(value ? { q: value } : {});
+    if (v) {
+      addRecentSearch(v);
+      setRecent(getRecentSearches());
+    }
+    setParams(v ? { q: v } : {});
   }
 
-  const result = state.data;
+  function openSeries(s: SeriesSummary) {
+    addRecentSearch(term);
+    setOpen(false);
+    navigate(`/series/${s.id}/${s.slug}`);
+  }
+
+  function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (!showSuggestions || options.length === 0) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActive((a) => (a + 1) % options.length);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActive((a) => (a <= 0 ? options.length - 1 : a - 1));
+    } else if (e.key === "Enter" && active >= 0) {
+      e.preventDefault();
+      openSeries(options[active]);
+    } else if (e.key === "Escape") {
+      setOpen(false);
+    }
+  }
+
+  const result = results.data;
 
   return (
     <div className="page">
-      <header className="page-head">
-        <h1 className="display page-title">Cerca</h1>
+      <header className="topbar">
+        <h1 className="topbar-title">Cerca</h1>
       </header>
-      <form className="searchbar" onSubmit={submit} role="search">
-        <Icon name="search" size={20} />
-        <input
-          type="search"
-          enterKeyHint="search"
-          placeholder="Titolo o link di MangaWorld"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          autoFocus={!q}
-        />
+
+      <form
+        className="search"
+        role="search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          runSearch(input);
+        }}
+      >
+        <div className="search-field">
+          <Icon name="search" size={18} />
+          <input
+            ref={inputRef}
+            type="search"
+            enterKeyHint="search"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            placeholder="Titolo o link di MangaWorld"
+            aria-label="Cerca una serie"
+            role="combobox"
+            aria-expanded={showSuggestions}
+            aria-controls={listId}
+            aria-autocomplete="list"
+            aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
+            value={input}
+            onChange={(e) => {
+              setInput(e.target.value);
+              setOpen(true);
+            }}
+            onFocus={() => setOpen(true)}
+            onBlur={() => setTimeout(() => setOpen(false), 150)}
+            onKeyDown={onKeyDown}
+            autoFocus={!q}
+          />
+          {input && (
+            <button
+              type="button"
+              className="clear-btn"
+              aria-label="Cancella"
+              onClick={() => {
+                setInput("");
+                setOpen(true);
+                inputRef.current?.focus();
+              }}
+            >
+              <Icon name="close" size={14} />
+            </button>
+          )}
+        </div>
+
+        {showSuggestions && (
+          <ul className="suggestions" id={listId} role="listbox" aria-label="Suggerimenti">
+            {options.map((s, i) => (
+              <li
+                key={s.id}
+                id={`${listId}-${i}`}
+                role="option"
+                aria-selected={i === active}
+                className="suggestion"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => openSeries(s)}
+              >
+                {s.cover ? <img className="suggestion-thumb" src={s.cover} alt="" /> : <span className="suggestion-thumb" />}
+                <span className="suggestion-body">
+                  <span className="suggestion-title">
+                    <Highlight text={s.title} query={suggest.query} />
+                  </span>
+                  <span className="suggestion-meta">{[s.type, s.status?.toLowerCase()].filter(Boolean).join(", ")}</span>
+                </span>
+              </li>
+            ))}
+            {options.length === 0 && (
+              <li className="suggestion-status" role="presentation">
+                {suggest.loading ? "Cerco…" : suggest.error ?? `Nessuna serie con “${term}”.`}
+              </li>
+            )}
+            <li role="presentation">
+              <button
+                type="submit"
+                className="suggestion-all"
+                style={{ width: "100%", border: 0, background: "none" }}
+                onMouseDown={(e) => e.preventDefault()}
+              >
+                Tutti i risultati per “{term}”
+                <Icon name="chevron" size={16} />
+              </button>
+            </li>
+          </ul>
+        )}
       </form>
 
-      {state.status === "error" && <p className="notice notice-error">{state.error.message}</p>}
-      {state.status === "loading" && q && !result && <p className="notice">Cerco “{q}”…</p>}
+      {!q && recent.length > 0 && (
+        <section className="recent">
+          <div className="recent-head">
+            <h2 className="section-title">Ricerche recenti</h2>
+            <button
+              className="btn btn-small"
+              style={{ border: 0, background: "none", color: "var(--dim)" }}
+              onClick={() => {
+                clearRecentSearches();
+                setRecent([]);
+              }}
+            >
+              Cancella
+            </button>
+          </div>
+          <div className="recent-list">
+            {recent.map((r) => (
+              <button key={r} className="chip" onClick={() => runSearch(r)}>
+                <Icon name="history" size={14} />
+                {r}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {results.status === "error" && <p className="notice notice-error">{results.error.message}</p>}
+      {results.status === "loading" && q && !result && <p className="notice">Cerco “{q}”…</p>}
 
       {result && (
         <>
           <p className="result-count">
             {result.items.length === 0
               ? `Nessuna serie trovata per “${q}”. Prova con il titolo originale o in inglese.`
-              : `${result.total ?? result.items.length} risultati`}
+              : `${result.total ?? result.items.length} risultati per “${q}”`}
           </p>
-          <div className={`grid${state.status === "loading" ? " is-stale" : ""}`}>
+          <div className={`grid${results.status === "loading" ? " is-stale" : ""}`}>
             {result.items.map((s) => (
               <SeriesCard
                 key={s.id}
@@ -65,24 +264,20 @@ export function SearchPage() {
                 slug={s.slug}
                 title={s.title}
                 cover={s.cover}
-                meta={[s.type, s.status].filter(Boolean).join(", ")}
+                meta={[s.type, s.status?.toLowerCase()].filter(Boolean).join(", ")}
               />
             ))}
           </div>
           {result.totalPages > 1 && (
             <div className="pager">
-              <button
-                className="btn"
-                disabled={page <= 1}
-                onClick={() => setParams({ q, page: String(page - 1) })}
-              >
+              <button className="btn btn-small" disabled={page <= 1} onClick={() => setParams({ q, page: String(page - 1) })}>
                 Precedente
               </button>
               <span>
-                {page} di {result.totalPages}
+                Pagina {page} di {result.totalPages}
               </span>
               <button
-                className="btn"
+                className="btn btn-small"
                 disabled={page >= result.totalPages}
                 onClick={() => setParams({ q, page: String(page + 1) })}
               >

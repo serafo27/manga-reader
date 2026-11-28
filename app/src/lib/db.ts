@@ -1,5 +1,5 @@
-// Dati locali in IndexedDB: libreria, progresso di lettura e capitoli scaricati.
-// Le immagini dei capitoli scaricati stanno invece nella Cache API (vedi downloads.ts).
+// Dati locali in IndexedDB: libreria, progresso di lettura, pagina raggiunta in ogni capitolo,
+// segnalibri e capitoli scaricati. Le immagini scaricate stanno nella Cache API (downloads.ts).
 
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import type { Series } from "./mangaworld";
@@ -14,6 +14,7 @@ export interface SeriesRecord {
   fetchedAt: number;
 }
 
+/** L'ultimo punto letto di una serie, e i capitoli finiti */
 export interface ProgressRecord {
   seriesId: string;
   chapterId: string;
@@ -21,8 +22,31 @@ export interface ProgressRecord {
   page: number;
   pageCount: number;
   updatedAt: number;
-  /** Capitoli finiti */
   read: string[];
+}
+
+/** La pagina raggiunta in un singolo capitolo */
+export interface PositionRecord {
+  chapterId: string;
+  seriesId: string;
+  page: number;
+  pageCount: number;
+  updatedAt: number;
+}
+
+export interface BookmarkRecord {
+  /** `${chapterId}:${page}` */
+  id: string;
+  seriesId: string;
+  slug: string;
+  seriesTitle: string;
+  chapterId: string;
+  chapterTitle: string;
+  /** Pagina, da 0 */
+  page: number;
+  /** Immagine della pagina, per l'anteprima */
+  image: string;
+  createdAt: number;
 }
 
 export interface DownloadRecord {
@@ -40,17 +64,25 @@ export interface DownloadRecord {
 interface ReaderDB extends DBSchema {
   series: { key: string; value: SeriesRecord };
   progress: { key: string; value: ProgressRecord };
+  positions: { key: string; value: PositionRecord; indexes: { bySeries: string } };
+  bookmarks: { key: string; value: BookmarkRecord; indexes: { bySeries: string } };
   downloads: { key: string; value: DownloadRecord; indexes: { bySeries: string } };
 }
 
 let dbPromise: Promise<IDBPDatabase<ReaderDB>> | null = null;
 
 export function db(): Promise<IDBPDatabase<ReaderDB>> {
-  dbPromise ??= openDB<ReaderDB>("tankobon", 1, {
-    upgrade(d) {
-      d.createObjectStore("series", { keyPath: "id" });
-      d.createObjectStore("progress", { keyPath: "seriesId" });
-      d.createObjectStore("downloads", { keyPath: "chapterId" }).createIndex("bySeries", "seriesId");
+  dbPromise ??= openDB<ReaderDB>("tankobon", 2, {
+    upgrade(d, oldVersion) {
+      if (oldVersion < 1) {
+        d.createObjectStore("series", { keyPath: "id" });
+        d.createObjectStore("progress", { keyPath: "seriesId" });
+        d.createObjectStore("downloads", { keyPath: "chapterId" }).createIndex("bySeries", "seriesId");
+      }
+      if (oldVersion < 2) {
+        d.createObjectStore("positions", { keyPath: "chapterId" }).createIndex("bySeries", "seriesId");
+        d.createObjectStore("bookmarks", { keyPath: "id" }).createIndex("bySeries", "seriesId");
+      }
     },
   });
   return dbPromise;
@@ -101,7 +133,7 @@ export async function librarySeries(): Promise<SeriesRecord[]> {
   return (await (await db()).getAll("series")).filter((s) => s.inLibrary);
 }
 
-// ---------- Progresso ----------
+// ---------- Progresso e pagina raggiunta ----------
 
 export async function getProgress(seriesId: string): Promise<ProgressRecord | undefined> {
   return (await db()).get("progress", seriesId);
@@ -111,17 +143,26 @@ export async function allProgress(): Promise<ProgressRecord[]> {
   return (await db()).getAll("progress");
 }
 
-export async function saveProgress(
-  seriesId: string,
-  chapterId: string,
-  page: number,
-  pageCount: number,
-): Promise<void> {
+export async function getPosition(chapterId: string): Promise<PositionRecord | undefined> {
+  return (await db()).get("positions", chapterId);
+}
+
+export async function positionsForSeries(seriesId: string): Promise<PositionRecord[]> {
+  return (await db()).getAllFromIndex("positions", "bySeries", seriesId);
+}
+
+/** Ricorda la pagina raggiunta nel capitolo e aggiorna il punto di lettura della serie */
+export async function saveProgress(seriesId: string, chapterId: string, page: number, pageCount: number): Promise<void> {
   const d = await db();
-  const prev = await d.get("progress", seriesId);
+  const tx = d.transaction(["progress", "positions"], "readwrite");
+  const progress = tx.objectStore("progress");
+  const prev = await progress.get(seriesId);
   const read = new Set(prev?.read ?? []);
   if (pageCount > 0 && page >= pageCount - 1) read.add(chapterId);
-  await d.put("progress", { seriesId, chapterId, page, pageCount, updatedAt: Date.now(), read: [...read] });
+  const now = Date.now();
+  await progress.put({ seriesId, chapterId, page, pageCount, updatedAt: now, read: [...read] });
+  await tx.objectStore("positions").put({ chapterId, seriesId, page, pageCount, updatedAt: now });
+  await tx.done;
   changed();
 }
 
@@ -139,6 +180,30 @@ export async function setChapterRead(seriesId: string, chapterId: string, isRead
     updatedAt: prev?.updatedAt ?? Date.now(),
     read: [...read],
   });
+  changed();
+}
+
+// ---------- Segnalibri ----------
+
+export const bookmarkId = (chapterId: string, page: number) => `${chapterId}:${page}`;
+
+export async function allBookmarks(): Promise<BookmarkRecord[]> {
+  return (await (await db()).getAll("bookmarks")).sort((a, b) => b.createdAt - a.createdAt);
+}
+
+export async function bookmarksForSeries(seriesId: string): Promise<BookmarkRecord[]> {
+  return (await (await db()).getAllFromIndex("bookmarks", "bySeries", seriesId)).sort(
+    (a, b) => b.createdAt - a.createdAt,
+  );
+}
+
+export async function addBookmark(rec: Omit<BookmarkRecord, "id" | "createdAt">): Promise<void> {
+  await (await db()).put("bookmarks", { ...rec, id: bookmarkId(rec.chapterId, rec.page), createdAt: Date.now() });
+  changed();
+}
+
+export async function removeBookmark(id: string): Promise<void> {
+  await (await db()).delete("bookmarks", id);
   changed();
 }
 

@@ -1,113 +1,186 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Icon } from "../components/Icon";
-import { getPrefs, savePrefs, type Preferences } from "../lib/config";
-import { getDownload, getProgress, getSeriesRecord, saveProgress, storeSeries } from "../lib/db";
+import { getReadingPrefs, saveReadingPrefs, type ReadingPrefs } from "../lib/config";
+import {
+  addBookmark,
+  bookmarkId,
+  bookmarksForSeries,
+  getDownload,
+  getPosition,
+  getProgress,
+  getSeriesRecord,
+  removeBookmark,
+  saveProgress,
+  storeSeries,
+} from "../lib/db";
 import { pageSource } from "../lib/downloads";
-import { useAsync } from "../lib/hooks";
+import { useAsync, useDb } from "../lib/hooks";
 import { allChapters, fetchChapterPages, fetchSeries, type Series } from "../lib/mangaworld";
 
 interface Loaded {
   series?: Series;
-  pages: string[];
+  /** URL originali delle pagine (CDN) */
+  originals: string[];
+  /** Cosa mostrare: le copie offline se il capitolo è scaricato, altrimenti il CDN */
+  sources: string[];
   offline: boolean;
   startPage: number;
 }
 
-async function load(id: string, slug: string, chapterId: string, signal: AbortSignal): Promise<Loaded> {
-  const [download, record, progress] = await Promise.all([getDownload(chapterId), getSeriesRecord(id), getProgress(id)]);
-  const startPage = progress?.chapterId === chapterId ? progress.page : 0;
+async function load(id: string, slug: string, chapterId: string, askedPage: number | null, signal: AbortSignal): Promise<Loaded> {
+  const [download, record, saved, progress] = await Promise.all([
+    getDownload(chapterId),
+    getSeriesRecord(id),
+    getPosition(chapterId),
+    getProgress(id),
+  ]);
+  // Capitoli letti prima che si ricordasse la pagina di ogni capitolo: vale il punto della serie
+  const position = saved ?? (progress?.chapterId === chapterId ? progress : undefined);
 
   let series = record?.series;
   if (!series) {
-    // Serve per titolo e capitolo successivo; se fallisce si legge lo stesso
+    // Serve per titolo e capitoli vicini; se non arriva si legge lo stesso
     series = await fetchSeries(id, slug, signal).catch(() => undefined);
     if (series) await storeSeries(series);
   }
 
-  if (download) {
-    const pages = await Promise.all(download.pages.map((p) => pageSource(p, true)));
-    return { series, pages, offline: true, startPage };
-  }
-  const pages = await fetchChapterPages(id, slug, chapterId, signal);
-  return { series, pages, offline: false, startPage };
+  const originals = download?.pages ?? (await fetchChapterPages(id, slug, chapterId, signal));
+  const sources = download ? await Promise.all(originals.map((p) => pageSource(p, true))) : originals;
+
+  // Da dove ripartire: la pagina chiesta (un segnalibro), poi quella raggiunta l'ultima volta.
+  // Un capitolo finito riparte dall'inizio.
+  let startPage = askedPage ?? 0;
+  if (askedPage === null && position && position.page < originals.length - 1) startPage = position.page;
+  startPage = Math.max(0, Math.min(startPage, originals.length - 1));
+
+  return { series, originals, sources, offline: !!download, startPage };
 }
 
 export function Reader() {
   const { id = "", slug = "", chapterId = "" } = useParams();
+  const [params] = useSearchParams();
+  const askedPage = params.get("page") ? Math.max(0, Number(params.get("page")) - 1) : null;
   const navigate = useNavigate();
-  const state = useAsync((signal) => load(id, slug, chapterId, signal), [id, slug, chapterId]);
-  const [prefs, setPrefs] = useState<Preferences>(getPrefs);
+  const state = useAsync((signal) => load(id, slug, chapterId, askedPage, signal), [id, slug, chapterId, askedPage]);
+
+  const [prefs, setPrefs] = useState(() => getReadingPrefs(id));
+  const [sheet, setSheet] = useState(false);
   const [chrome, setChrome] = useState(true);
   const [page, setPage] = useState(0);
+  const [toast, setToast] = useState<string>();
+  const bookmarks = useDb(() => bookmarksForSeries(id), [id]);
 
   const data = state.status === "ok" ? state.data : undefined;
-  const pages = data?.pages ?? [];
+  const sources = data?.sources ?? [];
 
   // Libera gli URL blob delle pagine offline quando si esce dal capitolo
   useEffect(() => {
-    const blobs = pages.filter((p) => p.startsWith("blob:"));
+    const blobs = sources.filter((p) => p.startsWith("blob:"));
     return () => blobs.forEach((b) => URL.revokeObjectURL(b));
-  }, [pages]);
+  }, [sources]);
 
   useEffect(() => {
-    if (data) setPage(Math.min(data.startPage, data.pages.length - 1));
+    if (data) setPage(data.startPage);
   }, [data]);
 
-  const { prev, next, title } = useMemo(() => {
+  const { prev, next, chapterTitle } = useMemo(() => {
     const list = data?.series ? allChapters(data.series) : [];
     const i = list.findIndex((c) => c.id === chapterId);
-    return { prev: i > 0 ? list[i - 1] : undefined, next: i >= 0 ? list[i + 1] : undefined, title: list[i]?.title ?? "" };
+    return {
+      prev: i > 0 ? list[i - 1] : undefined,
+      next: i >= 0 ? list[i + 1] : undefined,
+      chapterTitle: list[i]?.title ?? "",
+    };
   }, [data?.series, chapterId]);
 
-  // Salva il punto a cui sei arrivato
+  // Ricorda sempre la pagina raggiunta: poco dopo ogni cambio, e subito quando esci o chiudi l'app
+  const latest = useRef({ page, total: sources.length });
+  latest.current = { page, total: sources.length };
+  const flush = useCallback(() => {
+    const { page: p, total } = latest.current;
+    if (total > 0) void saveProgress(id, chapterId, p, total);
+  }, [id, chapterId]);
   useEffect(() => {
-    if (!pages.length) return;
-    const t = setTimeout(() => void saveProgress(id, chapterId, page, pages.length), 400);
+    if (!sources.length) return;
+    const t = setTimeout(flush, 300);
     return () => clearTimeout(t);
-  }, [id, chapterId, page, pages.length]);
+  }, [page, sources.length, flush]);
+  useEffect(() => {
+    const onHide = () => document.visibilityState === "hidden" && flush();
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", flush);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, [flush]);
 
   const goChapter = useCallback(
     (target?: { id: string }) => target && navigate(`/read/${id}/${slug}/${target.id}`, { replace: true }),
     [navigate, id, slug],
   );
 
-  const updatePrefs = (p: Partial<Preferences>) => {
-    const nextPrefs = { ...prefs, ...p };
-    setPrefs(nextPrefs);
-    savePrefs(nextPrefs);
-  };
+  const currentBookmark = bookmarks?.find((b) => b.id === bookmarkId(chapterId, page));
+
+  async function toggleBookmark() {
+    if (!data) return;
+    if (currentBookmark) {
+      await removeBookmark(currentBookmark.id);
+      setToast("Segnalibro tolto");
+    } else {
+      await addBookmark({
+        seriesId: id,
+        slug,
+        seriesTitle: data.series?.title ?? "",
+        chapterId,
+        chapterTitle,
+        page,
+        image: data.originals[page],
+      });
+      setToast(`Segnalibro a pagina ${page + 1}`);
+    }
+  }
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(undefined), 1800);
+    return () => clearTimeout(t);
+  }, [toast]);
 
   const exit = () => navigate(`/series/${id}/${slug}`, { replace: true });
+  const title = data?.series?.title ?? "";
 
   return (
     <div className={`reader${chrome ? " show-chrome" : ""}`}>
       <header className="reader-top">
         <button className="icon-btn" onClick={exit} aria-label="Chiudi il reader">
-          <Icon name="close" />
+          <Icon name="close" size={20} />
         </button>
         <div className="reader-heading">
-          <strong>{data?.series?.title ?? ""}</strong>
+          <strong>{title}</strong>
           <span>
-            {title}
+            {chapterTitle}
             {data?.offline ? ", offline" : ""}
           </span>
         </div>
         <button
-          className="chip"
-          aria-label="Cambia modalità di lettura"
-          onClick={() =>
-            // Verticale → pagine da destra a sinistra → pagine da sinistra a destra → verticale
-            updatePrefs(
-              prefs.readerMode === "vertical"
-                ? { readerMode: "paged", rtl: true }
-                : prefs.rtl
-                  ? { rtl: false }
-                  : { readerMode: "vertical", rtl: true },
-            )
-          }
+          className={`icon-btn${currentBookmark ? " is-on" : ""}`}
+          onClick={toggleBookmark}
+          disabled={!data}
+          aria-pressed={!!currentBookmark}
+          aria-label={currentBookmark ? "Togli il segnalibro da questa pagina" : "Metti un segnalibro su questa pagina"}
         >
-          {prefs.readerMode === "vertical" ? "Verticale" : prefs.rtl ? "Pagine ←" : "Pagine →"}
+          <Icon name="bookmark" size={20} filled={!!currentBookmark} />
+        </button>
+        <button
+          className="icon-btn mode-btn"
+          onClick={() => setSheet(true)}
+          aria-label="Modalità di lettura"
+          aria-expanded={sheet}
+        >
+          <Icon name={prefs.readerMode === "vertical" ? "scroll" : "pages"} size={20} />
         </button>
       </header>
 
@@ -125,7 +198,8 @@ export function Reader() {
       {data &&
         (prefs.readerMode === "vertical" ? (
           <VerticalView
-            pages={pages}
+            key={chapterId}
+            pages={sources}
             startPage={data.startPage}
             onPage={setPage}
             onTap={() => setChrome((c) => !c)}
@@ -134,7 +208,7 @@ export function Reader() {
           />
         ) : (
           <PagedView
-            pages={pages}
+            pages={sources}
             page={page}
             rtl={prefs.rtl}
             onPage={setPage}
@@ -147,13 +221,13 @@ export function Reader() {
       {data && (
         <footer className="reader-bottom">
           <button className="icon-btn" disabled={!prev} onClick={() => goChapter(prev)} aria-label="Capitolo precedente">
-            <Icon name="prev" />
+            <Icon name="prev" size={20} />
           </button>
           <div className="reader-progress">
             <input
               type="range"
               min={0}
-              max={Math.max(0, pages.length - 1)}
+              max={Math.max(0, sources.length - 1)}
               value={page}
               onChange={(e) => {
                 const p = Number(e.target.value);
@@ -164,15 +238,126 @@ export function Reader() {
               style={prefs.readerMode === "paged" && prefs.rtl ? { direction: "rtl" } : undefined}
             />
             <span>
-              {page + 1} / {pages.length}
+              {page + 1} / {sources.length}
             </span>
           </div>
           <button className="icon-btn" disabled={!next} onClick={() => goChapter(next)} aria-label="Capitolo successivo">
-            <Icon name="next" />
+            <Icon name="next" size={20} />
           </button>
         </footer>
       )}
+
+      {toast && (
+        <div className="toast" role="status">
+          {toast}
+        </div>
+      )}
+
+      {sheet && (
+        <ModeSheet
+          seriesTitle={title}
+          prefs={prefs}
+          onChange={(p, onlyThis) => {
+            saveReadingPrefs(id, p, onlyThis);
+            setPrefs(getReadingPrefs(id));
+          }}
+          onClose={() => setSheet(false)}
+        />
+      )}
     </div>
+  );
+}
+
+function ModeSheet({
+  seriesTitle,
+  prefs,
+  onChange,
+  onClose,
+}: {
+  seriesTitle: string;
+  prefs: ReadingPrefs & { perSeries: boolean };
+  onChange: (p: ReadingPrefs, onlyThisSeries: boolean) => void;
+  onClose: () => void;
+}) {
+  const set = (p: Partial<ReadingPrefs>) => onChange({ ...prefs, ...p }, prefs.perSeries);
+  const paged = prefs.readerMode === "paged";
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  return (
+    <>
+      <button className="sheet-backdrop" aria-label="Chiudi" onClick={onClose} />
+      <section className="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+        <div className="sheet-grip" aria-hidden="true" />
+        <h2 className="sheet-title" id="sheet-title">
+          Come vuoi leggere?
+        </h2>
+
+        <div className="mode-options" role="radiogroup" aria-label="Modalità di lettura">
+          <button className="mode-option" role="radio" aria-checked={!paged} onClick={() => set({ readerMode: "vertical" })}>
+            <svg aria-hidden="true" width="36" height="36" viewBox="0 0 40 40" fill="none" stroke="currentColor" strokeWidth="1.6">
+              <rect x="12" y="2" width="16" height="11" rx="1.5" />
+              <rect x="12" y="15" width="16" height="11" rx="1.5" />
+              <rect x="12" y="28" width="16" height="10" rx="1.5" />
+            </svg>
+            <strong>Scorrimento continuo</strong>
+            <span>Le pagine scorrono una sotto l'altra</span>
+          </button>
+          <button className="mode-option" role="radio" aria-checked={paged} onClick={() => set({ readerMode: "paged" })}>
+            <svg aria-hidden="true" width="36" height="36" viewBox="0 0 40 40" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+              <rect x="10" y="6" width="20" height="28" rx="1.5" />
+              <path d="M5 20H2M38 20h-3M4 17l-2 3 2 3M36 17l2 3-2 3" />
+            </svg>
+            <strong>A pagine</strong>
+            <span>Una pagina alla volta, con tocco o swipe</span>
+          </button>
+        </div>
+
+        {paged && (
+          <>
+            <div>
+              <span className="sheet-label">Verso di lettura</span>
+              <div className="direction" role="radiogroup" aria-label="Verso di lettura">
+                <button role="radio" aria-checked={prefs.rtl} onClick={() => set({ rtl: true })}>
+                  Da destra a sinistra
+                </button>
+                <button role="radio" aria-checked={!prefs.rtl} onClick={() => set({ rtl: false })}>
+                  Da sinistra a destra
+                </button>
+              </div>
+            </div>
+            <div className="hint">
+              <Icon name="hand" size={22} />
+              <span>
+                {prefs.rtl
+                  ? "Tocca il lato sinistro o fai swipe verso destra per andare avanti."
+                  : "Tocca il lato destro o fai swipe verso sinistra per andare avanti."}{" "}
+                Tocca al centro per i comandi.
+              </span>
+            </div>
+          </>
+        )}
+
+        {seriesTitle && (
+          <label className="check">
+            Usa questa scelta solo per {seriesTitle}
+            <input
+              type="checkbox"
+              checked={prefs.perSeries}
+              onChange={(e) => onChange({ readerMode: prefs.readerMode, rtl: prefs.rtl }, e.target.checked)}
+            />
+          </label>
+        )}
+
+        <button className="btn btn-primary" onClick={onClose}>
+          Fatto
+        </button>
+      </section>
+    </>
   );
 }
 
@@ -192,22 +377,41 @@ function VerticalView({
   onNext: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  // Finché non tocchi lo schermo, ogni immagine che si carica sopra la pagina di arrivo
+  // sposterebbe la vista: la riportiamo sulla pagina giusta
+  const restoring = useRef(startPage > 0);
+
+  const scrollToStart = useCallback(() => {
+    if (restoring.current) document.getElementById(`p${startPage}`)?.scrollIntoView({ block: "start" });
+  }, [startPage]);
 
   useEffect(() => {
     const root = ref.current;
     if (!root) return;
-    if (startPage > 0) document.getElementById(`p${startPage}`)?.scrollIntoView();
+    if (startPage > 0) scrollToStart();
     else root.scrollTo(0, 0);
+
+    const stop = () => (restoring.current = false);
+    root.addEventListener("touchstart", stop, { passive: true });
+    root.addEventListener("wheel", stop, { passive: true });
+    root.addEventListener("keydown", stop);
+
     // La pagina corrente è quella che occupa il centro dello schermo
     const io = new IntersectionObserver(
       (entries) => {
+        if (restoring.current) return;
         for (const e of entries) if (e.isIntersecting) onPage(Number((e.target as HTMLElement).dataset.index));
       },
       { root, rootMargin: "-50% 0px -50% 0px" },
     );
     root.querySelectorAll("img").forEach((img) => io.observe(img));
-    return () => io.disconnect();
-  }, [pages, startPage, onPage]);
+    return () => {
+      io.disconnect();
+      root.removeEventListener("touchstart", stop);
+      root.removeEventListener("wheel", stop);
+      root.removeEventListener("keydown", stop);
+    };
+  }, [pages, startPage, onPage, scrollToStart]);
 
   return (
     <div className="vertical" ref={ref} onClick={onTap}>
@@ -218,8 +422,13 @@ function VerticalView({
           data-index={i}
           src={src}
           alt={`Pagina ${i + 1}`}
-          loading={Math.abs(i - startPage) < 3 ? "eager" : "lazy"}
+          // Le pagine fino a quella di arrivo si caricano subito, così la posizione è esatta
+          loading={i <= startPage + 2 ? "eager" : "lazy"}
           decoding="async"
+          onLoad={(e) => {
+            e.currentTarget.classList.add("is-loaded");
+            if (i <= startPage) scrollToStart();
+          }}
         />
       ))}
       <div className="chapter-end">
@@ -272,7 +481,7 @@ function PagedView({
     });
   }, [page, pages]);
 
-  // Tastiera, utile da desktop
+  // Frecce della tastiera, utili da computer
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "ArrowLeft") (rtl ? forward : backward)();
@@ -283,7 +492,7 @@ function PagedView({
   }, [rtl, forward, backward]);
 
   function tap(e: React.MouseEvent) {
-    // il click sintetico che segue uno swipe non deve girare un'altra pagina
+    // il click che segue uno swipe non deve girare un'altra pagina
     if (swiped.current) {
       swiped.current = false;
       return;
@@ -302,15 +511,15 @@ function PagedView({
       onTouchEnd={(e) => {
         const start = touch.current;
         touch.current = null;
-        if (!start) return;
+        if (!start || e.touches.length > 0) return;
         const dx = e.changedTouches[0].clientX - start.x;
         const dy = e.changedTouches[0].clientY - start.y;
         if (Math.abs(dx) < 50 || Math.abs(dy) > Math.abs(dx)) return;
         swiped.current = true;
         setTimeout(() => (swiped.current = false), 400);
-        // Swipe verso sinistra: in un manga (destra→sinistra) torni indietro
-        if (dx < 0) (rtl ? backward : forward)();
-        else (rtl ? forward : backward)();
+        // In un manga (destra→sinistra) lo swipe verso destra va avanti
+        if (dx > 0) (rtl ? forward : backward)();
+        else (rtl ? backward : forward)();
       }}
     >
       {pages[page] && <img key={pages[page]} src={pages[page]} alt={`Pagina ${page + 1}`} />}

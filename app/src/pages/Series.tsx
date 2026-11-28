@@ -2,12 +2,17 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Icon } from "../components/Icon";
 import {
+  bookmarksForSeries,
   downloadsForSeries,
   getProgress,
   getSeriesRecord,
+  positionsForSeries,
+  removeBookmark,
   setChapterRead,
   setInLibrary,
   storeSeries,
+  type BookmarkRecord,
+  type PositionRecord,
 } from "../lib/db";
 import { cancel, enqueue, formatBytes } from "../lib/downloads";
 import { useAsync, useDb, useQueue } from "../lib/hooks";
@@ -26,53 +31,56 @@ async function loadSeries(id: string, slug: string, signal: AbortSignal): Promis
   }
 }
 
+type Tab = "volumes" | "bookmarks";
+
 export function SeriesPage() {
   const { id = "", slug = "" } = useParams();
   const navigate = useNavigate();
   const state = useAsync((signal) => loadSeries(id, slug, signal), [id, slug]);
   const record = useDb(() => getSeriesRecord(id), [id]);
   const progress = useDb(() => getProgress(id), [id]);
+  const positions = useDb(() => positionsForSeries(id), [id]);
+  const bookmarks = useDb(() => bookmarksForSeries(id), [id]);
   const downloads = useDb(() => downloadsForSeries(id), [id]);
   const queue = useQueue();
+  const [tab, setTab] = useState<Tab>("volumes");
   const [newestFirst, setNewestFirst] = useState(false);
   const [plotOpen, setPlotOpen] = useState(false);
+  const [openVolumes, setOpenVolumes] = useState<Set<string>>();
 
   const series = state.data?.series ?? record?.series;
   const chapters = useMemo(() => (series ? allChapters(series) : []), [series]);
   const read = useMemo(() => new Set(progress?.read ?? []), [progress]);
+  const pos = useMemo(() => new Map((positions ?? []).map((p) => [p.chapterId, p])), [positions]);
   const downloaded = useMemo(() => new Map((downloads ?? []).map((d) => [d.chapterId, d])), [downloads]);
   const jobs = useMemo(() => new Map(queue.filter((j) => j.seriesId === id).map((j) => [j.chapterId, j])), [queue, id]);
 
-  // Il volume aperto all'inizio è quello del capitolo a cui sei arrivato, o il primo
+  // All'inizio è aperto il volume del capitolo a cui sei arrivato, o il primo
   const currentVolume = useMemo(() => {
     if (!series) return undefined;
     const target = progress?.chapterId;
     return series.volumes.find((v) => v.chapters.some((c) => c.id === target))?.name ?? series.volumes[0]?.name;
   }, [series, progress?.chapterId]);
-  const [openVolumes, setOpenVolumes] = useState<Set<string>>();
   const open = openVolumes ?? new Set(currentVolume ? [currentVolume] : []);
 
   if (!series) {
-    if (state.status === "error")
-      return (
-        <div className="page">
-          <BackBar />
-          <p className="notice notice-error">{state.error.message}</p>
-        </div>
-      );
     return (
       <div className="page">
         <BackBar />
-        <p className="notice">Carico la serie…</p>
+        <p className={`notice${state.status === "error" ? " notice-error" : ""}`}>
+          {state.status === "error" ? state.error.message : "Carico la serie…"}
+        </p>
       </div>
     );
   }
 
   const resume = progress && chapters.find((c) => c.id === progress.chapterId);
+  const resumePage = resume ? pos.get(resume.id)?.page ?? progress?.page ?? 0 : 0;
   const firstUnread = chapters.find((c) => !read.has(c.id));
   const startChapter = resume ?? firstUnread ?? chapters[0];
   const inLibrary = record?.inLibrary ?? false;
   const volumes = newestFirst ? [...series.volumes].reverse() : series.volumes;
+  const readCount = chapters.filter((c) => read.has(c.id)).length;
   const downloadedBytes = (downloads ?? []).reduce((n, d) => n + d.bytes, 0);
 
   function toggleVolume(name: string) {
@@ -83,34 +91,45 @@ export function SeriesPage() {
   }
 
   return (
-    <div className="page page-series">
+    <div className="page">
       <BackBar />
-      <section className="hero">
-        <div className="hero-backdrop" style={{ backgroundImage: `url("${series.cover}")` }} aria-hidden="true" />
-        <div className="hero-tone tone" aria-hidden="true" />
-        <img className="hero-cover" src={series.cover} alt="" />
-        <h1 className="display hero-title">{series.title}</h1>
-        {series.genres.length > 0 && <p className="hero-genres">{series.genres.join(", ")}</p>}
+
+      <section className="series-head">
+        {series.cover ? <img className="series-cover" src={series.cover} alt="" /> : <div className="series-cover" />}
+        <div className="series-info">
+          <h1 className="series-title">{series.title}</h1>
+          {series.genres.length > 0 && <p className="series-meta">{series.genres.slice(0, 3).join(", ")}</p>}
+          <p className="series-meta">
+            {chapters.length} capitoli
+            {downloads && downloads.length > 0 ? `, ${downloads.length} offline (${formatBytes(downloadedBytes)})` : ""}
+          </p>
+          <div className="series-progress">
+            <div className="bar">
+              <i style={{ width: `${chapters.length ? (readCount / chapters.length) * 100 : 0}%` }} />
+            </div>
+            {readCount}/{chapters.length}
+          </div>
+        </div>
       </section>
 
       {state.data?.stale && <p className="notice">Sei offline: questa è la copia salvata sul telefono.</p>}
 
-      <div className="actions">
+      <div className="series-actions">
         {startChapter && (
           <button
-            className="btn btn-primary btn-wide"
+            className="btn btn-primary btn-grow"
             onClick={() => navigate(`/read/${id}/${slug}/${startChapter.id}`)}
           >
-            {resume ? `Continua: ${resume.title}` : `Inizia: ${startChapter.title}`}
+            {resume ? `Continua: ${resume.title.toLowerCase()}, pag. ${resumePage + 1}` : `Inizia: ${startChapter.title.toLowerCase()}`}
           </button>
         )}
         <button
-          className={`btn${inLibrary ? " is-on" : ""}`}
+          className={`btn btn-square${inLibrary ? " is-on" : ""}`}
           aria-pressed={inLibrary}
+          aria-label={inLibrary ? "Togli dalla libreria" : "Aggiungi alla libreria"}
           onClick={() => setInLibrary(series, !inLibrary)}
         >
-          <Icon name={inLibrary ? "check" : "plus"} size={18} />
-          {inLibrary ? "In libreria" : "Aggiungi"}
+          <Icon name="library" size={20} />
         </button>
       </div>
 
@@ -120,37 +139,45 @@ export function SeriesPage() {
         </button>
       )}
 
-      <div className="chapters-head">
-        <h2 className="section-title">
-          {chapters.length} capitoli
-          {downloads && downloads.length > 0 && (
-            <span className="section-sub">
-              {downloads.length} offline, {formatBytes(downloadedBytes)}
-            </span>
-          )}
-        </h2>
-        <button className="icon-btn" onClick={() => setNewestFirst(!newestFirst)} aria-label="Inverti ordine">
-          <Icon name="sort" />
-        </button>
+      <div className="list-head">
+        <div className="segmented" role="tablist" aria-label="Contenuto">
+          <button role="tab" aria-selected={tab === "volumes"} onClick={() => setTab("volumes")}>
+            Volumi
+          </button>
+          <button role="tab" aria-selected={tab === "bookmarks"} onClick={() => setTab("bookmarks")}>
+            Segnalibri{bookmarks && bookmarks.length > 0 ? ` (${bookmarks.length})` : ""}
+          </button>
+        </div>
+        {tab === "volumes" && (
+          <button className="icon-btn" onClick={() => setNewestFirst(!newestFirst)} aria-label="Inverti ordine">
+            <Icon name="sort" size={20} />
+          </button>
+        )}
       </div>
 
-      <div className="volumes">
-        {volumes.map((v) => (
-          <VolumeBlock
-            key={v.name}
-            volume={v}
-            newestFirst={newestFirst}
-            open={open.has(v.name)}
-            onToggle={() => toggleVolume(v.name)}
-            read={read}
-            downloaded={downloaded}
-            jobs={jobs}
-            onDownload={(ids) => enqueue(series, ids)}
-            onRead={(c) => navigate(`/read/${id}/${slug}/${c.id}`)}
-            onToggleRead={(c) => setChapterRead(id, c.id, !read.has(c.id))}
-          />
-        ))}
-      </div>
+      {tab === "volumes" ? (
+        <div>
+          {volumes.map((v) => (
+            <VolumeBlock
+              key={v.name}
+              volume={v}
+              newestFirst={newestFirst}
+              open={open.has(v.name)}
+              onToggle={() => toggleVolume(v.name)}
+              read={read}
+              positions={pos}
+              currentId={progress?.chapterId}
+              downloaded={downloaded}
+              jobs={jobs}
+              onDownload={(ids) => enqueue(series, ids)}
+              onRead={(c) => navigate(`/read/${id}/${slug}/${c.id}`)}
+              onToggleRead={(c) => setChapterRead(id, c.id, !read.has(c.id))}
+            />
+          ))}
+        </div>
+      ) : (
+        <BookmarkList bookmarks={bookmarks ?? []} />
+      )}
     </div>
   );
 }
@@ -158,14 +185,41 @@ export function SeriesPage() {
 function BackBar() {
   const navigate = useNavigate();
   return (
-    <div className="backbar">
+    <div className="topbar">
       <button className="icon-btn" onClick={() => (history.length > 1 ? navigate(-1) : navigate("/"))} aria-label="Indietro">
         <Icon name="back" />
       </button>
-      <Link className="icon-btn" to="/downloads" aria-label="Download">
-        <Icon name="download" />
-      </Link>
     </div>
+  );
+}
+
+export function BookmarkList({ bookmarks, showSeries = false }: { bookmarks: BookmarkRecord[]; showSeries?: boolean }) {
+  if (bookmarks.length === 0) {
+    return (
+      <div className="empty">
+        <p>Nessun segnalibro. Mentre leggi, tocca l'icona del segnalibro in alto per salvare la pagina.</p>
+      </div>
+    );
+  }
+  return (
+    <ul className="bookmarks">
+      {bookmarks.map((b) => (
+        <li key={b.id} className="bookmark">
+          <Link className="bookmark-link" to={`/read/${b.seriesId}/${b.slug}/${b.chapterId}?page=${b.page + 1}`}>
+            <img className="bookmark-thumb" src={b.image} alt="" loading="lazy" />
+            <span className="bookmark-body">
+              <span className="bookmark-title">{showSeries ? b.seriesTitle : b.chapterTitle}</span>
+              <span className="bookmark-meta">
+                {showSeries ? `${b.chapterTitle}, pagina ${b.page + 1}` : `Pagina ${b.page + 1}`}
+              </span>
+            </span>
+          </Link>
+          <button className="icon-btn" onClick={() => removeBookmark(b.id)} aria-label={`Elimina il segnalibro a pagina ${b.page + 1}`}>
+            <Icon name="trash" size={18} />
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -175,6 +229,8 @@ interface VolumeProps {
   open: boolean;
   onToggle: () => void;
   read: Set<string>;
+  positions: Map<string, PositionRecord>;
+  currentId?: string;
   downloaded: Map<string, unknown>;
   jobs: Map<string, { status: string; done: number; total: number }>;
   onDownload: (chapterIds: string[]) => void;
@@ -182,18 +238,18 @@ interface VolumeProps {
   onToggleRead: (c: Chapter) => void;
 }
 
-function VolumeBlock({ volume, newestFirst, open, onToggle, read, downloaded, jobs, onDownload, onRead, onToggleRead }: VolumeProps) {
-  const chapters = newestFirst ? [...volume.chapters].reverse() : volume.chapters;
+function VolumeBlock(p: VolumeProps) {
+  const { volume, read, downloaded, jobs } = p;
+  const chapters = p.newestFirst ? [...volume.chapters].reverse() : volume.chapters;
   const readCount = volume.chapters.filter((c) => read.has(c.id)).length;
-  const offlineCount = volume.chapters.filter((c) => downloaded.has(c.id)).length;
   const missing = volume.chapters.filter((c) => !downloaded.has(c.id) && !jobs.has(c.id)).map((c) => c.id);
-  const complete = offlineCount === volume.chapters.length;
+  const complete = volume.chapters.every((c) => downloaded.has(c.id));
 
   return (
-    <section className={`volume${open ? " is-open" : ""}`}>
+    <section className={`volume${p.open ? " is-open" : ""}`}>
       <div className="volume-head">
-        <button className="volume-toggle" onClick={onToggle} aria-expanded={open}>
-          <Icon name="chevron" size={18} />
+        <button className="volume-toggle" onClick={p.onToggle} aria-expanded={p.open}>
+          <Icon name="chevron" size={16} />
           <span className="volume-name">{volume.name}</span>
           <span className="volume-meta">
             {readCount}/{volume.chapters.length} letti
@@ -202,33 +258,40 @@ function VolumeBlock({ volume, newestFirst, open, onToggle, read, downloaded, jo
         <button
           className={`icon-btn dl-btn${complete ? " is-done" : ""}`}
           disabled={complete || missing.length === 0}
-          onClick={() => onDownload(missing)}
+          onClick={() => p.onDownload(missing)}
           aria-label={complete ? `${volume.name} scaricato` : `Scarica ${volume.name}`}
         >
-          <Icon name={complete ? "check" : "download"} size={20} />
+          <Icon name={complete ? "check" : "download"} size={18} />
         </button>
       </div>
-      {open && (
+      {p.open && (
         <ul className="chapter-list">
           {chapters.map((c) => {
             const job = jobs.get(c.id);
             const isRead = read.has(c.id);
             const isDown = downloaded.has(c.id);
+            const position = p.positions.get(c.id);
+            const isCurrent = c.id === p.currentId;
+            // La pagina raggiunta si mostra per i capitoli iniziati e non finiti
+            const showPage = position && !isRead && position.page > 0;
             return (
               <li key={c.id} className={`chapter${isRead ? " is-read" : ""}`}>
-                <button className="chapter-main" onClick={() => onRead(c)}>
-                  <span className="chapter-title">{c.title}</span>
-                  {c.date && <span className="chapter-date">{c.date}</span>}
-                </button>
                 <button
-                  className={`read-dot${isRead ? " is-on" : ""}`}
-                  onClick={() => onToggleRead(c)}
+                  className={`read-dot${isRead ? " is-on" : isCurrent ? " is-current" : ""}`}
+                  onClick={() => p.onToggleRead(c)}
                   aria-label={isRead ? `Segna ${c.title} come da leggere` : `Segna ${c.title} come letto`}
                   aria-pressed={isRead}
                 />
+                <button className="chapter-main" onClick={() => p.onRead(c)}>
+                  <span className="chapter-title">{c.title}</span>
+                  {c.date && <span className="chapter-date">{c.date}</span>}
+                </button>
+                {showPage && (
+                  <span className={`page-badge${isCurrent ? "" : " is-soft"}`}>Pag. {position.page + 1}</span>
+                )}
                 {job ? (
                   <button
-                    className="icon-btn dl-btn is-busy"
+                    className="icon-btn dl-btn"
                     onClick={() => cancel(c.id)}
                     aria-label={`Download di ${c.title}: ${job.done} di ${job.total || "?"} pagine`}
                   >
@@ -240,10 +303,10 @@ function VolumeBlock({ volume, newestFirst, open, onToggle, read, downloaded, jo
                   <button
                     className={`icon-btn dl-btn${isDown ? " is-done" : ""}`}
                     disabled={isDown}
-                    onClick={() => onDownload([c.id])}
+                    onClick={() => p.onDownload([c.id])}
                     aria-label={isDown ? `${c.title} scaricato` : `Scarica ${c.title}`}
                   >
-                    <Icon name={isDown ? "check" : "download"} size={20} />
+                    <Icon name={isDown ? "check" : "download"} size={18} />
                   </button>
                 )}
               </li>

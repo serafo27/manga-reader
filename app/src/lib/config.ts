@@ -1,5 +1,5 @@
-// Indirizzo del proxy e token, salvati sul dispositivo. Il token non è mai nel codice:
-// lo inserisci tu alla prima apertura.
+// Impostazioni salvate sul dispositivo: proxy e token, preferenze di lettura, ricerche recenti.
+// Il token non è mai nel codice: lo inserisci tu alla prima apertura.
 
 export interface Config {
   proxyUrl: string;
@@ -29,25 +29,74 @@ export function clearConfig(): void {
   localStorage.removeItem(KEY);
 }
 
+// ---------- Modalità di lettura ----------
+
 export type ReaderMode = "vertical" | "paged";
 
-export interface Preferences {
+export interface ReadingPrefs {
   readerMode: ReaderMode;
   /** Lettura da destra a sinistra in modalità a pagine (manga giapponese) */
   rtl: boolean;
 }
 
-const PREFS_KEY = "tankobon.prefs";
+interface StoredPrefs extends ReadingPrefs {
+  /** Scelte valide solo per una serie, per id */
+  perSeries?: Record<string, ReadingPrefs>;
+}
 
-export function getPrefs(): Preferences {
-  const defaults: Preferences = { readerMode: "vertical", rtl: true };
+const PREFS_KEY = "tankobon.prefs";
+const DEFAULT_PREFS: ReadingPrefs = { readerMode: "vertical", rtl: true };
+
+function readPrefs(): StoredPrefs {
   try {
-    return { ...defaults, ...(JSON.parse(localStorage.getItem(PREFS_KEY) ?? "{}") as Partial<Preferences>) };
+    return { ...DEFAULT_PREFS, ...(JSON.parse(localStorage.getItem(PREFS_KEY) ?? "{}") as Partial<StoredPrefs>) };
   } catch {
-    return defaults;
+    return { ...DEFAULT_PREFS };
   }
 }
 
-export function savePrefs(p: Preferences): void {
-  localStorage.setItem(PREFS_KEY, JSON.stringify(p));
+/** Preferenze per una serie: la sua scelta, se c'è, altrimenti quella generale */
+export function getReadingPrefs(seriesId: string): ReadingPrefs & { perSeries: boolean } {
+  const stored = readPrefs();
+  const own = stored.perSeries?.[seriesId];
+  if (own) return { ...own, perSeries: true };
+  return { readerMode: stored.readerMode, rtl: stored.rtl, perSeries: false };
+}
+
+/** Salva la scelta per tutte le serie, oppure solo per questa */
+export function saveReadingPrefs(seriesId: string, prefs: ReadingPrefs, onlyThisSeries: boolean): void {
+  const stored = readPrefs();
+  const perSeries = { ...(stored.perSeries ?? {}) };
+  const next: StoredPrefs = { ...stored, perSeries };
+  if (onlyThisSeries) {
+    perSeries[seriesId] = { readerMode: prefs.readerMode, rtl: prefs.rtl };
+  } else {
+    delete perSeries[seriesId];
+    next.readerMode = prefs.readerMode;
+    next.rtl = prefs.rtl;
+  }
+  localStorage.setItem(PREFS_KEY, JSON.stringify(next));
+}
+
+// ---------- Ricerche recenti ----------
+
+const RECENT_KEY = "tankobon.recent";
+
+export function getRecentSearches(): string[] {
+  try {
+    return (JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]") as string[]).slice(0, 8);
+  } catch {
+    return [];
+  }
+}
+
+export function addRecentSearch(q: string): void {
+  const value = q.trim();
+  if (!value) return;
+  const list = [value, ...getRecentSearches().filter((s) => s.toLowerCase() !== value.toLowerCase())].slice(0, 8);
+  localStorage.setItem(RECENT_KEY, JSON.stringify(list));
+}
+
+export function clearRecentSearches(): void {
+  localStorage.removeItem(RECENT_KEY);
 }
