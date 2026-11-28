@@ -5,3 +5,4 @@ dev-dist/
 .dev.vars
 .env.local
 .DS_Store
+.prod-token
