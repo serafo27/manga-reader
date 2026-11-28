@@ -109,6 +109,29 @@ export function saveLibraryView(view: LibraryView): void {
   }
 }
 
+// ---------- Sezione "Riprendi" ----------
+
+/** featured: l'ultima in evidenza e le due prima in piccolo; carousel: tre schede da scorrere */
+export type ResumeStyle = "featured" | "carousel";
+
+const RESUME_KEY = "tankobon.resumeStyle";
+
+export function getResumeStyle(): ResumeStyle {
+  try {
+    return localStorage.getItem(RESUME_KEY) === "carousel" ? "carousel" : "featured";
+  } catch {
+    return "featured";
+  }
+}
+
+export function saveResumeStyle(style: ResumeStyle): void {
+  try {
+    localStorage.setItem(RESUME_KEY, style);
+  } catch {
+    // Senza spazio locale resta valida solo per questa sessione
+  }
+}
+
 // ---------- Ricerche recenti ----------
 
 const RECENT_KEY = "tankobon.recent";

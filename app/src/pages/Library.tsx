@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Icon } from "../components/Icon";
 import { SeriesCard } from "../components/SeriesCard";
-import { getLibraryView, saveLibraryView, type LibraryView } from "../lib/config";
+import { Resume, type ResumeItem } from "../components/Resume";
+import { getLibraryView, getResumeStyle, saveLibraryView, type LibraryView } from "../lib/config";
 import { allBookmarks, allProgress, librarySeries, type ProgressRecord } from "../lib/db";
 import { useDb } from "../lib/hooks";
 import { allChapters, type Series } from "../lib/mangaworld";
@@ -42,8 +43,26 @@ export function Library() {
 
   if (!data) return null;
 
-  const latest = data.find((s) => s.progress && s.progress.pageCount > 0);
-  const latestInfo = latest && readingInfo(latest.series, latest.progress);
+  // Le ultime 3 serie con un vero punto di lettura (non solo capitoli segnati come letti)
+  const recent: ResumeItem[] = [];
+  for (const s of data) {
+    if (recent.length === 3) break;
+    const p = s.progress;
+    if (!p || p.pageCount === 0) continue;
+    const info = readingInfo(s.series, p);
+    if (!info.current) continue;
+    recent.push({
+      id: s.id,
+      slug: s.series.slug,
+      title: s.series.title,
+      cover: s.series.cover,
+      chapterId: p.chapterId,
+      chapterTitle: info.current.title,
+      page: p.page,
+      ratio: info.ratio ?? 0,
+      updatedAt: p.updatedAt,
+    });
+  }
 
   return (
     <div className="page">
@@ -54,19 +73,7 @@ export function Library() {
         </Link>
       </header>
 
-      {latest && latestInfo?.current && (
-        <Link className="resume" to={`/read/${latest.id}/${latest.series.slug}/${latest.progress!.chapterId}`}>
-          {latest.series.cover ? <img className="resume-cover" src={latest.series.cover} alt="" /> : <span className="resume-cover" />}
-          <span className="resume-body">
-            <span className="resume-kicker">Riprendi</span>
-            <span className="resume-title">{latest.series.title}</span>
-            <span className="resume-meta">
-              {latestInfo.current.title}, pagina {latest.progress!.page + 1}
-            </span>
-          </span>
-          <Icon name="chevron" size={18} />
-        </Link>
-      )}
+      {recent.length > 0 && <Resume items={recent} style={getResumeStyle()} />}
 
       <div className="list-head" style={{ marginTop: 0, marginBottom: 14 }}>
         <div className="segmented" role="tablist" aria-label="Libreria">
