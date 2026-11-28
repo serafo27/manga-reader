@@ -67,6 +67,7 @@ export function Library() {
   return (
     <div className="page">
       <header className="topbar">
+        <img className="brand-logo" src={`${import.meta.env.BASE_URL}icon.svg`} alt="" width={28} height={28} />
         <span className="brand">Tankōbon</span>
         <Link className="icon-btn" to="/settings" aria-label="Impostazioni">
           <Icon name="settings" size={20} />

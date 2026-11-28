@@ -132,6 +132,29 @@ export function saveResumeStyle(style: ResumeStyle): void {
   }
 }
 
+// ---------- Capitoli nella pagina della serie ----------
+
+/** split: da leggere sopra e letti in una sezione in fondo; all: tutti in ordine */
+export type ChapterListMode = "split" | "all";
+
+const CHAPTER_LIST_KEY = "tankobon.chapterList";
+
+export function getChapterListMode(): ChapterListMode {
+  try {
+    return localStorage.getItem(CHAPTER_LIST_KEY) === "all" ? "all" : "split";
+  } catch {
+    return "split";
+  }
+}
+
+export function saveChapterListMode(mode: ChapterListMode): void {
+  try {
+    localStorage.setItem(CHAPTER_LIST_KEY, mode);
+  } catch {
+    // Senza spazio locale resta valida solo per questa sessione
+  }
+}
+
 // ---------- Ricerche recenti ----------
 
 const RECENT_KEY = "tankobon.recent";

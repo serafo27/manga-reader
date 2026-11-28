@@ -159,6 +159,14 @@ a {
   font-weight: 700;
   line-height: 1.2;
 }
+.brand-logo {
+  flex: none;
+  margin-left: 8px;
+  border-radius: 7px;
+}
+.brand-logo + .brand {
+  padding-left: 6px;
+}
 .brand {
   flex: 1;
   padding-left: 8px;
@@ -1540,4 +1548,34 @@ a {
   .series-title {
     font-size: 26px;
   }
+}
+
+/* Sezione "Letti" in fondo alla lista dei capitoli */
+.read-section {
+  margin-top: 20px;
+}
+.read-section-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--dim);
+  font-size: 14px;
+  font-weight: 700;
+  text-align: left;
+}
+.read-section-head svg {
+  flex: none;
+  transition: transform 0.2s ease;
+}
+.read-section-head[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+.read-section-head[aria-expanded="true"] {
+  margin-bottom: 4px;
 }

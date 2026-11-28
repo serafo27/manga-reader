@@ -14,6 +14,7 @@ import {
   type BookmarkRecord,
   type PositionRecord,
 } from "../lib/db";
+import { getChapterListMode, saveChapterListMode, type ChapterListMode } from "../lib/config";
 import { cancel, enqueue, formatBytes } from "../lib/downloads";
 import { useAsync, useDb, useQueue } from "../lib/hooks";
 import { allChapters, fetchSeries, type Chapter, type Series, type Volume } from "../lib/mangaworld";
@@ -47,6 +48,8 @@ export function SeriesPage() {
   const [newestFirst, setNewestFirst] = useState(false);
   const [plotOpen, setPlotOpen] = useState(false);
   const [openVolumes, setOpenVolumes] = useState<Set<string>>();
+  const [listMode, setListMode] = useState<ChapterListMode>(getChapterListMode);
+  const [readOpen, setReadOpen] = useState(false);
   // Multiselezione: null = modalità normale
   const [selected, setSelected] = useState<Set<string> | null>(null);
   const anchor = useRef<string | undefined>(undefined);
@@ -80,7 +83,20 @@ export function SeriesPage() {
     const target = progress?.pageCount ? progress.chapterId : undefined;
     return series.volumes.find((v) => v.chapters.some((c) => c.id === target))?.name ?? series.volumes[0]?.name;
   }, [series, progress?.chapterId]);
-  const open = openVolumes ?? new Set(currentVolume ? [currentVolume] : []);
+  // Divisi in "da leggere" e "letti": un volume a metà compare in entrambe le sezioni, ognuno coi suoi capitoli
+  const split = useMemo(() => {
+    if (!series) return { unread: [], done: [] };
+    const pick = (keep: (c: Chapter) => boolean) =>
+      series.volumes.map((v) => ({ ...v, chapters: v.chapters.filter(keep) })).filter((v) => v.chapters.length > 0);
+    return { unread: pick((c) => !read.has(c.id)), done: pick((c) => read.has(c.id)) };
+  }, [series, read]);
+
+  // Le chiavi dei volumi aperti hanno la sezione davanti, così lo stesso volume si apre in una sola
+  const defaultOpen =
+    listMode === "split"
+      ? split.unread[0] && `u:${split.unread[0].name}`
+      : currentVolume && `a:${currentVolume}`;
+  const open = openVolumes ?? new Set(defaultOpen ? [defaultOpen] : []);
 
   if (!series) {
     return (
@@ -94,12 +110,19 @@ export function SeriesPage() {
   }
 
   // Un progresso senza pagine viene solo dall'aver segnato capitoli come letti: non è un punto di lettura
-  const resume = progress && progress.pageCount > 0 && chapters.find((c) => c.id === progress.chapterId);
+  const resume = progress && progress.pageCount > 0 ? chapters.find((c) => c.id === progress.chapterId) : undefined;
   const resumePage = resume ? pos.get(resume.id)?.page ?? progress?.page ?? 0 : 0;
   const firstUnread = chapters.find((c) => !read.has(c.id));
   const startChapter = resume ?? firstUnread ?? chapters[0];
   const inLibrary = record?.inLibrary ?? false;
-  const volumes = newestFirst ? [...series.volumes].reverse() : series.volumes;
+  const ordered = (vs: Volume[]) => (newestFirst ? [...vs].reverse() : vs);
+  const unreadCount = chapters.length - chapters.filter((c) => read.has(c.id)).length;
+
+  function chooseListMode(mode: ChapterListMode) {
+    setListMode(mode);
+    saveChapterListMode(mode);
+    setOpenVolumes(undefined);
+  }
   const readCount = chapters.filter((c) => read.has(c.id)).length;
   const downloadedBytes = (downloads ?? []).reduce((n, d) => n + d.bytes, 0);
 
@@ -170,6 +193,38 @@ export function SeriesPage() {
     else next.add(name);
     setOpenVolumes(next);
   }
+
+  /** Un volume della lista; `key` distingue la sezione, `meta` è la scritta a destra del nome */
+  const renderVolume = (v: Volume, key: string, meta: string) => (
+    <VolumeBlock
+      key={key}
+      volume={v}
+      newestFirst={newestFirst}
+      open={open.has(key)}
+      meta={meta}
+      onToggle={() => toggleVolume(key)}
+      read={read}
+      positions={pos}
+      currentId={progress?.pageCount ? progress.chapterId : undefined}
+      downloaded={downloaded}
+      jobs={jobs}
+      onDownload={(ids) => enqueue(series, ids)}
+      onRead={(c) => navigate(`/read/${id}/${slug}/${c.id}`)}
+      onToggleRead={(c) => setChaptersRead(id, [c.id], !read.has(c.id))}
+      onToggleVolumeRead={() => {
+        const all = v.chapters.every((c) => read.has(c.id));
+        void markRead(
+          v.chapters.map((c) => c.id),
+          !all,
+          `${v.name} segnato ${all ? "da leggere" : "come letto"}`,
+        );
+      }}
+      selected={selected}
+      onLongPress={(c) => (selecting ? pickChapter(c.id, true) : startSelection(c.id))}
+      onPick={(c, range) => pickChapter(c.id, range)}
+      onPickVolume={() => pickVolume(v)}
+    />
+  );
 
   return (
     <div className="page">
@@ -246,6 +301,15 @@ export function SeriesPage() {
             >
               <Icon name="select" size={20} />
             </button>
+            <button
+              className={`icon-btn${listMode === "split" ? " is-on" : ""}`}
+              onClick={() => chooseListMode(listMode === "split" ? "all" : "split")}
+              aria-pressed={listMode === "split"}
+              aria-label="Capitoli letti in fondo"
+              title="Capitoli letti in fondo"
+            >
+              <Icon name="readLast" size={20} />
+            </button>
             <button className="icon-btn" onClick={() => setNewestFirst(!newestFirst)} aria-label="Inverti ordine">
               <Icon name="sort" size={20} />
             </button>
@@ -255,35 +319,31 @@ export function SeriesPage() {
 
       {tab === "volumes" ? (
         <div className={selecting ? "is-selecting" : undefined}>
-          {volumes.map((v) => (
-            <VolumeBlock
-              key={v.name}
-              volume={v}
-              newestFirst={newestFirst}
-              open={open.has(v.name)}
-              onToggle={() => toggleVolume(v.name)}
-              read={read}
-              positions={pos}
-              currentId={progress?.pageCount ? progress.chapterId : undefined}
-              downloaded={downloaded}
-              jobs={jobs}
-              onDownload={(ids) => enqueue(series, ids)}
-              onRead={(c) => navigate(`/read/${id}/${slug}/${c.id}`)}
-              onToggleRead={(c) => setChaptersRead(id, [c.id], !read.has(c.id))}
-              onToggleVolumeRead={() => {
-                const all = v.chapters.every((c) => read.has(c.id));
-                void markRead(
-                  v.chapters.map((c) => c.id),
-                  !all,
-                  `${v.name} segnato ${all ? "da leggere" : "come letto"}`,
-                );
-              }}
-              selected={selected}
-              onLongPress={(c) => (selecting ? pickChapter(c.id, true) : startSelection(c.id))}
-              onPick={(c, range) => pickChapter(c.id, range)}
-              onPickVolume={() => pickVolume(v)}
-            />
-          ))}
+          {listMode === "all" ? (
+            ordered(series.volumes).map((v) =>
+              renderVolume(v, `a:${v.name}`, `${v.chapters.filter((c) => read.has(c.id)).length}/${v.chapters.length} letti`),
+            )
+          ) : (
+            <>
+              {split.unread.length > 0 ? (
+                ordered(split.unread).map((v) => renderVolume(v, `u:${v.name}`, `${v.chapters.length} da leggere`))
+              ) : (
+                <p className="notice">Hai letto tutti i capitoli disponibili.</p>
+              )}
+              {split.done.length > 0 && (
+                <section className="read-section">
+                  <button className="read-section-head" onClick={() => setReadOpen(!readOpen)} aria-expanded={readOpen}>
+                    <Icon name="chevron" size={16} />
+                    <span>Letti</span>
+                    <span className="volume-meta">
+                      {chapters.length - unreadCount} {chapters.length - unreadCount === 1 ? "capitolo" : "capitoli"}
+                    </span>
+                  </button>
+                  {readOpen && ordered(split.done).map((v) => renderVolume(v, `r:${v.name}`, `${v.chapters.length} letti`))}
+                </section>
+              )}
+            </>
+          )}
         </div>
       ) : (
         <BookmarkList bookmarks={bookmarks ?? []} />
@@ -433,6 +493,8 @@ function useLongPress(onLong: () => void, ms = 450) {
 
 interface VolumeProps {
   volume: Volume;
+  /** Scritta a destra del nome, es. "3/9 letti" */
+  meta: string;
   newestFirst: boolean;
   open: boolean;
   onToggle: () => void;
@@ -469,7 +531,7 @@ function VolumeBlock(p: VolumeProps) {
           <Icon name="chevron" size={16} />
           <span className="volume-name">{volume.name}</span>
           <span className="volume-meta">
-            {selected && pickedCount > 0 ? `${pickedCount} selezionati` : `${readCount}/${volume.chapters.length} letti`}
+            {selected && pickedCount > 0 ? `${pickedCount} selezionati` : p.meta}
           </span>
         </button>
         {selected ? (

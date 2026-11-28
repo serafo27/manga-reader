@@ -22,6 +22,8 @@ const paths = {
   gridLarge: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
   gridSmall: "M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM4 16h4v4H4zM10 16h4v4h-4zM16 16h4v4h-4z",
   list: "M4 5h4v5H4zM11 6.5h9M11 9h6M4 14h4v5H4zM11 15.5h9M11 18h6",
+  // Lista con una spunta in fondo: "letti in fondo"
+  readLast: "M4 6h16M4 11h16M4 16h8M15 16.5l2.2 2.2L21 14.5",
   history: "M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4M12 8v4l3 2",
 } as const;
 
