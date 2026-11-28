@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Icon } from "../components/Icon";
 import {
@@ -8,7 +8,7 @@ import {
   getSeriesRecord,
   positionsForSeries,
   removeBookmark,
-  setChapterRead,
+  setChaptersRead,
   setInLibrary,
   storeSeries,
   type BookmarkRecord,
@@ -47,6 +47,25 @@ export function SeriesPage() {
   const [newestFirst, setNewestFirst] = useState(false);
   const [plotOpen, setPlotOpen] = useState(false);
   const [openVolumes, setOpenVolumes] = useState<Set<string>>();
+  // Multiselezione: null = modalità normale
+  const [selected, setSelected] = useState<Set<string> | null>(null);
+  const anchor = useRef<string | undefined>(undefined);
+  const [undo, setUndo] = useState<{ message: string; run: () => void } | null>(null);
+
+  // Il messaggio con "Annulla" sparisce da solo
+  useEffect(() => {
+    if (!undo) return;
+    const t = setTimeout(() => setUndo(null), 5000);
+    return () => clearTimeout(t);
+  }, [undo]);
+
+  // Esc chiude la selezione
+  useEffect(() => {
+    if (!selected) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setSelected(null);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selected]);
 
   const series = state.data?.series ?? record?.series;
   const chapters = useMemo(() => (series ? allChapters(series) : []), [series]);
@@ -58,7 +77,7 @@ export function SeriesPage() {
   // All'inizio è aperto il volume del capitolo a cui sei arrivato, o il primo
   const currentVolume = useMemo(() => {
     if (!series) return undefined;
-    const target = progress?.chapterId;
+    const target = progress?.pageCount ? progress.chapterId : undefined;
     return series.volumes.find((v) => v.chapters.some((c) => c.id === target))?.name ?? series.volumes[0]?.name;
   }, [series, progress?.chapterId]);
   const open = openVolumes ?? new Set(currentVolume ? [currentVolume] : []);
@@ -74,7 +93,8 @@ export function SeriesPage() {
     );
   }
 
-  const resume = progress && chapters.find((c) => c.id === progress.chapterId);
+  // Un progresso senza pagine viene solo dall'aver segnato capitoli come letti: non è un punto di lettura
+  const resume = progress && progress.pageCount > 0 && chapters.find((c) => c.id === progress.chapterId);
   const resumePage = resume ? pos.get(resume.id)?.page ?? progress?.page ?? 0 : 0;
   const firstUnread = chapters.find((c) => !read.has(c.id));
   const startChapter = resume ?? firstUnread ?? chapters[0];
@@ -82,6 +102,67 @@ export function SeriesPage() {
   const volumes = newestFirst ? [...series.volumes].reverse() : series.volumes;
   const readCount = chapters.filter((c) => read.has(c.id)).length;
   const downloadedBytes = (downloads ?? []).reduce((n, d) => n + d.bytes, 0);
+
+  const selecting = selected !== null;
+
+  /** Segna i capitoli e offre di tornare indietro, cambiando solo quelli che cambiano davvero */
+  async function markRead(ids: string[], isRead: boolean, message: string) {
+    const changedIds = ids.filter((cid) => read.has(cid) !== isRead);
+    if (changedIds.length === 0) return;
+    await setChaptersRead(id, changedIds, isRead);
+    setUndo({ message, run: () => void setChaptersRead(id, changedIds, !isRead) });
+  }
+
+  function startSelection(chapterId?: string) {
+    anchor.current = chapterId;
+    setSelected(new Set(chapterId ? [chapterId] : []));
+    setUndo(null);
+  }
+
+  /** Tocco su un capitolo in selezione; con range seleziona tutto dall'ultimo toccato */
+  function pickChapter(chapterId: string, range: boolean) {
+    const next = new Set(selected ?? []);
+    if (range && anchor.current && anchor.current !== chapterId) {
+      const a = chapters.findIndex((c) => c.id === anchor.current);
+      const b = chapters.findIndex((c) => c.id === chapterId);
+      if (a >= 0 && b >= 0) {
+        for (const c of chapters.slice(Math.min(a, b), Math.max(a, b) + 1)) next.add(c.id);
+        setSelected(next);
+        anchor.current = chapterId;
+        return;
+      }
+    }
+    if (next.has(chapterId)) next.delete(chapterId);
+    else next.add(chapterId);
+    anchor.current = chapterId;
+    setSelected(next);
+  }
+
+  function pickVolume(v: Volume) {
+    const next = new Set(selected ?? []);
+    const all = v.chapters.every((c) => next.has(c.id));
+    for (const c of v.chapters) {
+      if (all) next.delete(c.id);
+      else next.add(c.id);
+    }
+    setSelected(next);
+  }
+
+  async function applyToSelection(action: "read" | "unread" | "download") {
+    if (!selected || selected.size === 0) return;
+    // In ordine di lettura, così i download partono dal primo
+    const ids = chapters.filter((c) => selected.has(c.id)).map((c) => c.id);
+    setSelected(null);
+    if (action === "download") {
+      const missing = ids.filter((cid) => !downloaded.has(cid) && !jobs.has(cid));
+      if (missing.length) enqueue(series!, missing);
+      return;
+    }
+    const isRead = action === "read";
+    const what = ids.length === 1 ? "1 capitolo segnato" : `${ids.length} capitoli segnati`;
+    const how = isRead ? (ids.length === 1 ? "come letto" : "come letti") : "da leggere";
+    await markRead(ids, isRead, `${what} ${how}`);
+  }
 
   function toggleVolume(name: string) {
     const next = new Set(open);
@@ -144,19 +225,36 @@ export function SeriesPage() {
           <button role="tab" aria-selected={tab === "volumes"} onClick={() => setTab("volumes")}>
             Volumi
           </button>
-          <button role="tab" aria-selected={tab === "bookmarks"} onClick={() => setTab("bookmarks")}>
+          <button
+            role="tab"
+            aria-selected={tab === "bookmarks"}
+            onClick={() => {
+              setTab("bookmarks");
+              setSelected(null);
+            }}
+          >
             Segnalibri{bookmarks && bookmarks.length > 0 ? ` (${bookmarks.length})` : ""}
           </button>
         </div>
         {tab === "volumes" && (
-          <button className="icon-btn" onClick={() => setNewestFirst(!newestFirst)} aria-label="Inverti ordine">
-            <Icon name="sort" size={20} />
-          </button>
+          <div className="list-tools">
+            <button
+              className={`icon-btn${selecting ? " is-on" : ""}`}
+              onClick={() => (selecting ? setSelected(null) : startSelection())}
+              aria-pressed={selecting}
+              aria-label={selecting ? "Chiudi la selezione" : "Seleziona capitoli"}
+            >
+              <Icon name="select" size={20} />
+            </button>
+            <button className="icon-btn" onClick={() => setNewestFirst(!newestFirst)} aria-label="Inverti ordine">
+              <Icon name="sort" size={20} />
+            </button>
+          </div>
         )}
       </div>
 
       {tab === "volumes" ? (
-        <div>
+        <div className={selecting ? "is-selecting" : undefined}>
           {volumes.map((v) => (
             <VolumeBlock
               key={v.name}
@@ -166,17 +264,53 @@ export function SeriesPage() {
               onToggle={() => toggleVolume(v.name)}
               read={read}
               positions={pos}
-              currentId={progress?.chapterId}
+              currentId={progress?.pageCount ? progress.chapterId : undefined}
               downloaded={downloaded}
               jobs={jobs}
               onDownload={(ids) => enqueue(series, ids)}
               onRead={(c) => navigate(`/read/${id}/${slug}/${c.id}`)}
-              onToggleRead={(c) => setChapterRead(id, c.id, !read.has(c.id))}
+              onToggleRead={(c) => setChaptersRead(id, [c.id], !read.has(c.id))}
+              onToggleVolumeRead={() => {
+                const all = v.chapters.every((c) => read.has(c.id));
+                void markRead(
+                  v.chapters.map((c) => c.id),
+                  !all,
+                  `${v.name} segnato ${all ? "da leggere" : "come letto"}`,
+                );
+              }}
+              selected={selected}
+              onLongPress={(c) => (selecting ? pickChapter(c.id, true) : startSelection(c.id))}
+              onPick={(c, range) => pickChapter(c.id, range)}
+              onPickVolume={() => pickVolume(v)}
             />
           ))}
         </div>
       ) : (
         <BookmarkList bookmarks={bookmarks ?? []} />
+      )}
+
+      {selected && (
+        <SelectionBar
+          count={selected.size}
+          allSelected={selected.size === chapters.length && chapters.length > 0}
+          onAll={() => setSelected(selected.size === chapters.length ? new Set() : new Set(chapters.map((c) => c.id)))}
+          onClose={() => setSelected(null)}
+          onAction={applyToSelection}
+        />
+      )}
+
+      {undo && !selected && (
+        <div className="toast toast-action" role="status">
+          <span>{undo.message}</span>
+          <button
+            onClick={() => {
+              undo.run();
+              setUndo(null);
+            }}
+          >
+            Annulla
+          </button>
+        </div>
       )}
     </div>
   );
@@ -223,6 +357,80 @@ export function BookmarkList({ bookmarks, showSeries = false }: { bookmarks: Boo
   );
 }
 
+function SelectionBar(p: {
+  count: number;
+  allSelected: boolean;
+  onAll: () => void;
+  onClose: () => void;
+  onAction: (a: "read" | "unread" | "download") => void;
+}) {
+  const none = p.count === 0;
+  return (
+    <div className="select-bar" role="toolbar" aria-label="Azioni sui capitoli selezionati">
+      <div className="select-bar-row">
+        <button className="icon-btn" onClick={p.onClose} aria-label="Chiudi la selezione">
+          <Icon name="close" size={20} />
+        </button>
+        <span className="select-bar-count" aria-live="polite">
+          {none ? "Tocca i capitoli" : p.count === 1 ? "1 selezionato" : `${p.count} selezionati`}
+        </span>
+        <button className="btn btn-small" onClick={p.onAll}>
+          {p.allSelected ? "Nessuno" : "Tutti"}
+        </button>
+      </div>
+      <div className="select-bar-actions">
+        <button className="btn btn-small" disabled={none} onClick={() => p.onAction("read")}>
+          <Icon name="check" size={16} />
+          Letti
+        </button>
+        <button className="btn btn-small" disabled={none} onClick={() => p.onAction("unread")}>
+          Da leggere
+        </button>
+        <button className="btn btn-small" disabled={none} onClick={() => p.onAction("download")}>
+          <Icon name="download" size={16} />
+          Scarica
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Pressione prolungata (tocco o mouse); il click che segue viene ignorato */
+function useLongPress(onLong: () => void, ms = 450) {
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const start = useRef<{ x: number; y: number }>(undefined);
+  const fired = useRef(false);
+  const clear = () => {
+    clearTimeout(timer.current);
+    start.current = undefined;
+  };
+  return {
+    fired,
+    handlers: {
+      onPointerDown(e: ReactPointerEvent) {
+        if (e.button !== 0) return;
+        fired.current = false;
+        start.current = { x: e.clientX, y: e.clientY };
+        timer.current = setTimeout(() => {
+          fired.current = true;
+          navigator.vibrate?.(15);
+          onLong();
+        }, ms);
+      },
+      onPointerMove(e: ReactPointerEvent) {
+        // Se il dito scorre, è uno scroll e non una pressione
+        if (start.current && Math.hypot(e.clientX - start.current.x, e.clientY - start.current.y) > 10) clear();
+      },
+      onPointerUp: clear,
+      onPointerCancel: clear,
+      onPointerLeave: clear,
+      onContextMenu(e: React.MouseEvent) {
+        e.preventDefault();
+      },
+    },
+  };
+}
+
 interface VolumeProps {
   volume: Volume;
   newestFirst: boolean;
@@ -236,14 +444,23 @@ interface VolumeProps {
   onDownload: (chapterIds: string[]) => void;
   onRead: (c: Chapter) => void;
   onToggleRead: (c: Chapter) => void;
+  onToggleVolumeRead: () => void;
+  /** null fuori dalla modalità selezione */
+  selected: Set<string> | null;
+  onLongPress: (c: Chapter) => void;
+  onPick: (c: Chapter, range: boolean) => void;
+  onPickVolume: () => void;
 }
 
 function VolumeBlock(p: VolumeProps) {
-  const { volume, read, downloaded, jobs } = p;
+  const { volume, read, downloaded, jobs, selected } = p;
   const chapters = p.newestFirst ? [...volume.chapters].reverse() : volume.chapters;
   const readCount = volume.chapters.filter((c) => read.has(c.id)).length;
   const missing = volume.chapters.filter((c) => !downloaded.has(c.id) && !jobs.has(c.id)).map((c) => c.id);
   const complete = volume.chapters.every((c) => downloaded.has(c.id));
+  const allRead = readCount === volume.chapters.length && readCount > 0;
+  const pickedCount = selected ? volume.chapters.filter((c) => selected.has(c.id)).length : 0;
+  const pickState = pickedCount === 0 ? "none" : pickedCount === volume.chapters.length ? "all" : "some";
 
   return (
     <section className={`volume${p.open ? " is-open" : ""}`}>
@@ -252,68 +469,132 @@ function VolumeBlock(p: VolumeProps) {
           <Icon name="chevron" size={16} />
           <span className="volume-name">{volume.name}</span>
           <span className="volume-meta">
-            {readCount}/{volume.chapters.length} letti
+            {selected && pickedCount > 0 ? `${pickedCount} selezionati` : `${readCount}/${volume.chapters.length} letti`}
           </span>
         </button>
-        <button
-          className={`icon-btn dl-btn${complete ? " is-done" : ""}`}
-          disabled={complete || missing.length === 0}
-          onClick={() => p.onDownload(missing)}
-          aria-label={complete ? `${volume.name} scaricato` : `Scarica ${volume.name}`}
-        >
-          <Icon name={complete ? "check" : "download"} size={18} />
-        </button>
+        {selected ? (
+          <button
+            className={`pick pick-volume is-${pickState}`}
+            role="checkbox"
+            aria-checked={pickState === "all" ? true : pickState === "some" ? "mixed" : false}
+            onClick={p.onPickVolume}
+            aria-label={`Seleziona tutto ${volume.name}`}
+          />
+        ) : (
+          <>
+            <button
+              className={`read-dot volume-read${allRead ? " is-on" : readCount > 0 ? " is-partial" : ""}`}
+              onClick={p.onToggleVolumeRead}
+              aria-pressed={allRead}
+              aria-label={allRead ? `Segna ${volume.name} come da leggere` : `Segna tutto ${volume.name} come letto`}
+            />
+            <button
+              className={`icon-btn dl-btn${complete ? " is-done" : ""}`}
+              disabled={complete || missing.length === 0}
+              onClick={() => p.onDownload(missing)}
+              aria-label={complete ? `${volume.name} scaricato` : `Scarica ${volume.name}`}
+            >
+              <Icon name={complete ? "check" : "download"} size={18} />
+            </button>
+          </>
+        )}
       </div>
       {p.open && (
         <ul className="chapter-list">
-          {chapters.map((c) => {
-            const job = jobs.get(c.id);
-            const isRead = read.has(c.id);
-            const isDown = downloaded.has(c.id);
-            const position = p.positions.get(c.id);
-            const isCurrent = c.id === p.currentId;
-            // La pagina raggiunta si mostra per i capitoli iniziati e non finiti
-            const showPage = position && !isRead && position.page > 0;
-            return (
-              <li key={c.id} className={`chapter${isRead ? " is-read" : ""}`}>
-                <button
-                  className={`read-dot${isRead ? " is-on" : isCurrent ? " is-current" : ""}`}
-                  onClick={() => p.onToggleRead(c)}
-                  aria-label={isRead ? `Segna ${c.title} come da leggere` : `Segna ${c.title} come letto`}
-                  aria-pressed={isRead}
-                />
-                <button className="chapter-main" onClick={() => p.onRead(c)}>
-                  <span className="chapter-title">{c.title}</span>
-                  {c.date && <span className="chapter-date">{c.date}</span>}
-                </button>
-                {showPage && (
-                  <span className={`page-badge${isCurrent ? "" : " is-soft"}`}>Pag. {position.page + 1}</span>
-                )}
-                {job ? (
-                  <button
-                    className="icon-btn dl-btn"
-                    onClick={() => cancel(c.id)}
-                    aria-label={`Download di ${c.title}: ${job.done} di ${job.total || "?"} pagine`}
-                  >
-                    <span className="dl-progress">
-                      {job.status === "error" ? "!" : job.total ? `${Math.round((job.done / job.total) * 100)}%` : "…"}
-                    </span>
-                  </button>
-                ) : (
-                  <button
-                    className={`icon-btn dl-btn${isDown ? " is-done" : ""}`}
-                    disabled={isDown}
-                    onClick={() => p.onDownload([c.id])}
-                    aria-label={isDown ? `${c.title} scaricato` : `Scarica ${c.title}`}
-                  >
-                    <Icon name={isDown ? "check" : "download"} size={18} />
-                  </button>
-                )}
-              </li>
-            );
-          })}
+          {chapters.map((c) => (
+            <ChapterRow
+              key={c.id}
+              chapter={c}
+              isRead={read.has(c.id)}
+              isDown={downloaded.has(c.id)}
+              job={jobs.get(c.id)}
+              position={p.positions.get(c.id)}
+              isCurrent={c.id === p.currentId}
+              picked={selected ? selected.has(c.id) : null}
+              onRead={() => p.onRead(c)}
+              onToggleRead={() => p.onToggleRead(c)}
+              onDownload={() => p.onDownload([c.id])}
+              onLongPress={() => p.onLongPress(c)}
+              onPick={(range) => p.onPick(c, range)}
+            />
+          ))}
         </ul>
       )}
     </section>
+  );
+}
+
+function ChapterRow(p: {
+  chapter: Chapter;
+  isRead: boolean;
+  isDown: boolean;
+  job?: { status: string; done: number; total: number };
+  position?: PositionRecord;
+  isCurrent: boolean;
+  /** null fuori dalla modalità selezione */
+  picked: boolean | null;
+  onRead: () => void;
+  onToggleRead: () => void;
+  onDownload: () => void;
+  onLongPress: () => void;
+  onPick: (range: boolean) => void;
+}) {
+  const { chapter: c, isRead, isDown, job, position, isCurrent, picked } = p;
+  const selecting = picked !== null;
+  const press = useLongPress(p.onLongPress);
+  // La pagina raggiunta si mostra per i capitoli iniziati e non finiti
+  const showPage = position && !isRead && position.page > 0;
+
+  return (
+    <li className={`chapter${isRead ? " is-read" : ""}${picked ? " is-picked" : ""}`}>
+      {selecting ? (
+        <span className={`pick${picked ? " is-all" : ""}`} aria-hidden="true" onClick={() => p.onPick(false)} />
+      ) : (
+        <button
+          className={`read-dot${isRead ? " is-on" : isCurrent ? " is-current" : ""}`}
+          onClick={p.onToggleRead}
+          aria-label={isRead ? `Segna ${c.title} come da leggere` : `Segna ${c.title} come letto`}
+          aria-pressed={isRead}
+        />
+      )}
+      <button
+        className="chapter-main"
+        {...press.handlers}
+        role={selecting ? "checkbox" : undefined}
+        aria-checked={selecting ? !!picked : undefined}
+        onClick={(e) => {
+          if (press.fired.current) {
+            press.fired.current = false;
+            return;
+          }
+          if (selecting) p.onPick(e.shiftKey);
+          else p.onRead();
+        }}
+      >
+        <span className="chapter-title">{c.title}</span>
+        {c.date && <span className="chapter-date">{c.date}</span>}
+      </button>
+      {showPage && <span className={`page-badge${isCurrent ? "" : " is-soft"}`}>Pag. {position.page + 1}</span>}
+      {selecting ? null : job ? (
+        <button
+          className="icon-btn dl-btn"
+          onClick={() => cancel(c.id)}
+          aria-label={`Download di ${c.title}: ${job.done} di ${job.total || "?"} pagine`}
+        >
+          <span className="dl-progress">
+            {job.status === "error" ? "!" : job.total ? `${Math.round((job.done / job.total) * 100)}%` : "…"}
+          </span>
+        </button>
+      ) : (
+        <button
+          className={`icon-btn dl-btn${isDown ? " is-done" : ""}`}
+          disabled={isDown}
+          onClick={p.onDownload}
+          aria-label={isDown ? `${c.title} scaricato` : `Scarica ${c.title}`}
+        >
+          <Icon name={isDown ? "check" : "download"} size={18} />
+        </button>
+      )}
+    </li>
   );
 }

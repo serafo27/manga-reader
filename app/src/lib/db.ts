@@ -167,19 +167,29 @@ export async function saveProgress(seriesId: string, chapterId: string, page: nu
 }
 
 export async function setChapterRead(seriesId: string, chapterId: string, isRead: boolean): Promise<void> {
+  return setChaptersRead(seriesId, [chapterId], isRead);
+}
+
+/** Segna più capitoli come letti o da leggere con una sola scrittura (volumi, multiselezione) */
+export async function setChaptersRead(seriesId: string, chapterIds: string[], isRead: boolean): Promise<void> {
+  if (chapterIds.length === 0) return;
   const d = await db();
-  const prev = await d.get("progress", seriesId);
+  const tx = d.transaction("progress", "readwrite");
+  const prev = await tx.store.get(seriesId);
   const read = new Set(prev?.read ?? []);
-  if (isRead) read.add(chapterId);
-  else read.delete(chapterId);
-  await d.put("progress", {
+  for (const id of chapterIds) {
+    if (isRead) read.add(id);
+    else read.delete(id);
+  }
+  await tx.store.put({
     seriesId,
-    chapterId: prev?.chapterId ?? chapterId,
+    chapterId: prev?.chapterId ?? chapterIds[0],
     page: prev?.page ?? 0,
     pageCount: prev?.pageCount ?? 0,
     updatedAt: prev?.updatedAt ?? Date.now(),
     read: [...read],
   });
+  await tx.done;
   changed();
 }
 

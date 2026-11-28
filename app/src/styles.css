@@ -734,6 +734,115 @@ a {
   border-color: var(--accent);
   background: var(--accent);
 }
+.read-dot.is-partial::before {
+  border-color: var(--accent);
+  background: linear-gradient(90deg, var(--accent) 50%, transparent 50%);
+}
+.volume-read {
+  margin-left: 0;
+}
+.list-tools {
+  display: flex;
+}
+
+/* ---------- Multiselezione ---------- */
+
+.chapter {
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+.chapter.is-picked {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.pick {
+  position: relative;
+  display: block;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  margin-left: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.pick::before {
+  content: "";
+  position: absolute;
+  inset: 13px;
+  border-radius: 5px;
+  border: 2px solid var(--faint);
+}
+.pick.is-all::before,
+.pick.is-some::before {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+/* Segno di spunta, o trattino per la selezione parziale del volume */
+.pick.is-all::after {
+  content: "";
+  position: absolute;
+  left: 18px;
+  top: 15px;
+  width: 6px;
+  height: 11px;
+  border: solid var(--on-accent);
+  border-width: 0 2.5px 2.5px 0;
+  transform: rotate(45deg);
+}
+.pick.is-some::after {
+  content: "";
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: 21px;
+  height: 2.5px;
+  border-radius: 2px;
+  background: var(--on-accent);
+}
+.pick-volume {
+  margin-left: 0;
+}
+.is-selecting {
+  /* Spazio per la barra delle azioni */
+  padding-bottom: 104px;
+}
+
+.select-bar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--tabbar-h) + var(--safe-b) + 8px);
+  z-index: 35;
+  width: min(100% - 16px, 520px);
+  transform: translateX(-50%);
+  padding: 4px 10px 10px 4px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-2);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.45);
+}
+.select-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.select-bar-count {
+  flex: 1;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.select-bar-actions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding-left: 6px;
+}
+.select-bar-actions .btn {
+  min-height: 38px;
+  padding: 0 6px;
+  background: var(--surface);
+}
+
 .chapter-main {
   border: 0;
   background: none;
@@ -1000,6 +1109,23 @@ a {
   font-weight: 600;
   white-space: nowrap;
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.4);
+}
+
+.toast-action {
+  z-index: 35;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 4px 4px 14px;
+}
+.toast-action button {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: var(--accent);
+  font-weight: 700;
 }
 
 .vertical {

@@ -11,7 +11,8 @@ function readingInfo(series: Series, progress?: ProgressRecord) {
   const chapters = allChapters(series);
   if (!progress) return { meta: `${chapters.length} capitoli`, ratio: undefined, current: undefined };
   const current = chapters.find((c) => c.id === progress.chapterId);
-  const ratio = chapters.length ? progress.read.length / chapters.length : 0;
+  const read = new Set(progress.read);
+  const ratio = chapters.length ? chapters.filter((c) => read.has(c.id)).length / chapters.length : 0;
   return { meta: current ? current.title : `${chapters.length} capitoli`, ratio, current };
 }
 
@@ -28,7 +29,7 @@ export function Library() {
 
   if (!data) return null;
 
-  const latest = data.find((s) => s.progress);
+  const latest = data.find((s) => s.progress && s.progress.pageCount > 0);
   const latestInfo = latest && readingInfo(latest.series, latest.progress);
 
   return (
