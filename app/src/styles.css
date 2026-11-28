@@ -1390,6 +1390,10 @@ a {
   background: var(--bg);
   border-top: 1px solid var(--line);
   box-shadow: 0 -10px 36px rgb(0 0 0 / 0.5);
+  /* Con molte opzioni il pannello scorre invece di uscire dallo schermo */
+  max-height: 88vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .sheet-grip {
   justify-self: center;

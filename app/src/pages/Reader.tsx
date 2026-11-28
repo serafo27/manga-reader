@@ -6,6 +6,7 @@ import {
   getReaderLight,
   getReadingPrefs,
   getSpread,
+  saveKeepAwake,
   saveReaderLight,
   saveReadingPrefs,
   saveSpread,
@@ -28,7 +29,7 @@ import { pageSource } from "../lib/downloads";
 import { useAsync, useDb, useMediaQuery } from "../lib/hooks";
 import { allChapters, fetchChapterPages, fetchSeries, type Chapter, type Series } from "../lib/mangaworld";
 import { cleanupFinished, keepAhead } from "../lib/autoDownload";
-import { useWakeLock } from "../lib/wakeLock";
+import { useWakeLock, wakeLockSupported } from "../lib/wakeLock";
 import { useZoom } from "../lib/zoom";
 
 interface Loaded {
@@ -104,7 +105,8 @@ export function Reader() {
   const [light, setLight] = useState(getReaderLight);
   const [spread, setSpread] = useState(getSpread);
   // Lo schermo resta acceso finché il lettore è aperto (si sceglie nelle Impostazioni)
-  useWakeLock(getKeepAwake());
+  const [keepAwake, setKeepAwake] = useState(getKeepAwake);
+  useWakeLock(keepAwake);
   const [sheet, setSheet] = useState(false);
   const [chrome, setChrome] = useState(true);
   const [page, setPage] = useState(0);
@@ -243,10 +245,11 @@ export function Reader() {
         <button
           className="icon-btn mode-btn"
           onClick={() => setSheet(true)}
-          aria-label="Modalità di lettura"
+          aria-label="Opzioni di lettura"
+          aria-haspopup="dialog"
           aria-expanded={sheet}
         >
-          <Icon name={prefs.readerMode === "vertical" ? "scroll" : "pages"} size={20} />
+          <Icon name="settings" size={20} />
         </button>
       </header>
 
@@ -350,6 +353,11 @@ export function Reader() {
             setSpread(on);
             saveSpread(on);
           }}
+          keepAwake={keepAwake}
+          onKeepAwake={(on) => {
+            setKeepAwake(on);
+            saveKeepAwake(on);
+          }}
           onClose={() => setSheet(false)}
         />
       )}
@@ -433,6 +441,8 @@ function ModeSheet({
   onLight,
   spread,
   onSpread,
+  keepAwake,
+  onKeepAwake,
 }: {
   seriesTitle: string;
   prefs: ReadingPrefs & { perSeries: boolean };
@@ -442,6 +452,8 @@ function ModeSheet({
   onLight: (l: ReaderLight) => void;
   spread: boolean;
   onSpread: (on: boolean) => void;
+  keepAwake: boolean;
+  onKeepAwake: (on: boolean) => void;
 }) {
   const set = (p: Partial<ReadingPrefs>) => onChange({ ...prefs, ...p }, prefs.perSeries);
   const paged = prefs.readerMode === "paged";
@@ -458,7 +470,7 @@ function ModeSheet({
       <section className="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
         <div className="sheet-grip" aria-hidden="true" />
         <h2 className="sheet-title" id="sheet-title">
-          Come vuoi leggere?
+          Opzioni di lettura
         </h2>
 
         <div className="mode-options" role="radiogroup" aria-label="Modalità di lettura">
@@ -510,6 +522,17 @@ function ModeSheet({
           </>
         )}
 
+        {seriesTitle && (
+          <label className="check">
+            Modalità e verso solo per {seriesTitle}
+            <input
+              type="checkbox"
+              checked={prefs.perSeries}
+              onChange={(e) => onChange({ readerMode: prefs.readerMode, rtl: prefs.rtl }, e.target.checked)}
+            />
+          </label>
+        )}
+
         <div>
           <span className="sheet-label">Luce delle pagine</span>
           <div className="direction" role="radiogroup" aria-label="Luce delle pagine">
@@ -521,16 +544,13 @@ function ModeSheet({
           </div>
         </div>
 
-        {seriesTitle && (
+        {wakeLockSupported() && (
           <label className="check">
-            Usa questa scelta solo per {seriesTitle}
-            <input
-              type="checkbox"
-              checked={prefs.perSeries}
-              onChange={(e) => onChange({ readerMode: prefs.readerMode, rtl: prefs.rtl }, e.target.checked)}
-            />
+            Schermo sempre acceso mentre leggi
+            <input type="checkbox" checked={keepAwake} onChange={(e) => onKeepAwake(e.target.checked)} />
           </label>
         )}
+
 
         <button className="btn btn-primary" onClick={onClose}>
           Fatto
