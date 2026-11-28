@@ -53,17 +53,15 @@ In `worker/wrangler.toml` controlla che `ALLOWED_ORIGINS` contenga l'indirizzo d
 
 Sul telefono apri l'indirizzo, inserisci il token e usa **Aggiungi a schermata Home**.
 
-## Da fare: spostare il Worker su un account Cloudflare dedicato
+## Account Cloudflare
 
-Oggi `manga-reader-proxy` vive nello stesso account Cloudflare di manadex
-(`https://manga-reader-proxy.manadex-cloudflare-probe.workers.dev`). Il codice è separato, ma i due progetti
-condividono la quota gratuita di 100.000 richieste al giorno e il sottodominio `workers.dev`. Per separarli del tutto:
+Il proxy vive su un account Cloudflare dedicato, separato da ogni altro progetto:
+`https://manga-reader-proxy.tankobon.workers.dev`. Ha la sua quota gratuita di 100.000 richieste al giorno.
 
-1. Crea un account Cloudflare dedicato e fai `npx wrangler login` con quell'account.
-2. Da `worker/`: `npx wrangler deploy`, poi `npx wrangler secret put TOKEN` (anche con un token nuovo).
-3. Su GitHub aggiorna la variabile `PROXY_URL` con il nuovo indirizzo e rilancia la workflow Pages.
-4. Sul telefono aggiorna indirizzo e token in Impostazioni → Cambia proxy o token.
-5. Cancella `manga-reader-proxy` dall'account di manadex.
+Per pubblicarlo serve `wrangler` collegato a quell'account (`npx wrangler whoami` per controllare,
+`npx wrangler login` per entrare). Se cambi l'indirizzo del proxy, aggiorna la variabile `PROXY_URL` su GitHub
+e aggiungi il vecchio indirizzo a `RETIRED_PROXY_URLS` in `app/src/lib/config.ts`: l'app installata passa da sola
+al nuovo.
 
 ## Note
 

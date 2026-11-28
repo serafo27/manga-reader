@@ -10,12 +10,20 @@ const KEY = "tankobon.config";
 
 export const DEFAULT_PROXY_URL: string = import.meta.env.VITE_PROXY_URL ?? "http://localhost:8787";
 
+/** Indirizzi del proxy dismessi: chi li ha salvati passa da solo a quello attuale */
+const RETIRED_PROXY_URLS = ["https://manga-reader-proxy.manadex-cloudflare-probe.workers.dev"];
+
 export function getConfig(): Config | null {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return null;
     const cfg = JSON.parse(raw) as Config;
-    return cfg.proxyUrl && cfg.token ? cfg : null;
+    if (!cfg.proxyUrl || !cfg.token) return null;
+    if (RETIRED_PROXY_URLS.includes(cfg.proxyUrl) && DEFAULT_PROXY_URL.startsWith("https://")) {
+      cfg.proxyUrl = DEFAULT_PROXY_URL;
+      saveConfig(cfg);
+    }
+    return cfg;
   } catch {
     return null;
   }
