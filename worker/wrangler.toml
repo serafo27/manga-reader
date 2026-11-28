@@ -8,13 +8,10 @@ ALLOWED_ORIGINS = "http://localhost:5173,http://localhost:4173,https://serafo27.
 
 # Il TOKEN non va qui: in produzione `npx wrangler secret put TOKEN`, in locale nel file .dev.vars
 
-# Amici invitati (facoltativo). Senza database funziona solo il token dell'amministratore.
-# Per attivarlo (una volta sola):
-#   npx wrangler d1 create manga-reader          -> stampa il database_id
-#   togli il # dalle 4 righe qui sotto e incolla l'id
-#   npx wrangler d1 execute manga-reader --remote --file schema.sql
-#   npx wrangler deploy
-# [[d1_databases]]
-# binding = "DB"
-# database_name = "manga-reader"
-# database_id = "INCOLLA-QUI-L-ID"
+# Amici invitati: database D1 con gli accessi degli amici (solo l'hash dei token).
+# La tabella si crea una volta con: npx wrangler d1 execute manga-reader --remote --file schema.sql
+# Il binding deve chiamarsi DB: è il nome che usa il codice (env.DB).
+[[d1_databases]]
+binding = "DB"
+database_name = "manga-reader"
+database_id = "9f232f05-8760-4538-ba29-82eb065ee8d3"

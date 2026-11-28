@@ -69,12 +69,11 @@ Il proxy può dare un accesso personale a qualche amico, ognuno con un limite di
 revocabile quando vuoi. Il tuo token (`TOKEN`) resta quello dell'amministratore, senza limiti.
 Gli accessi degli amici stanno in un database Cloudflare D1 gratuito, che conserva solo l'hash dei token.
 
-Per attivarlo, una volta sola:
+Il database (`manga-reader`) è già creato e collegato in `wrangler.toml`. Per attivarlo, una volta sola:
 
 ```bash
 cd worker
-npx wrangler d1 create manga-reader          # stampa il database_id
-# in wrangler.toml togli il # dal blocco [[d1_databases]] e incolla l'id
+git pull                                     # schema.sql e wrangler.toml aggiornati
 npx wrangler d1 execute manga-reader --remote --file schema.sql
 npx wrangler deploy
 ```
