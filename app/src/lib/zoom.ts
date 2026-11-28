@@ -1,6 +1,7 @@
 // Zoom del reader gestito da noi, al posto di quello del browser.
 // Il contenitore è uno scroller: lo zoom ingrandisce il contenuto (variabile CSS --zoom) e
 // lo spostamento è lo scroll nativo in entrambe le direzioni, con la sua inerzia.
+// Il doppio tocco ingrandisce nel punto toccato, o torna a 1×.
 // Lo zoom nativo della pagina, dentro un reader a tutto schermo, bloccava lo spostamento.
 
 import { useCallback, useEffect, useRef, type RefObject } from "react";
@@ -8,16 +9,17 @@ import { useCallback, useEffect, useRef, type RefObject } from "react";
 export const MIN_ZOOM = 1;
 export const MAX_ZOOM = 4;
 const DOUBLE_TAP_ZOOM = 2.5;
+/** Tempo massimo tra due tocchi e distanza massima tra i due punti per un doppio tocco */
+const DOUBLE_TAP_MS = 280;
+const DOUBLE_TAP_PX = 40;
 
 const clamp = (v: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, v));
 
 interface Options {
-  /** Doppio tocco/doppio clic per ingrandire e tornare a 1× */
-  doubleTap?: boolean;
   onZoom?: (zoom: number) => void;
 }
 
-export function useZoom(ref: RefObject<HTMLElement | null>, { doubleTap = false, onZoom }: Options = {}) {
+export function useZoom(ref: RefObject<HTMLElement | null>, { onZoom }: Options = {}) {
   const zoom = useRef(1);
   const onZoomRef = useRef(onZoom);
   onZoomRef.current = onZoom;
@@ -91,10 +93,6 @@ export function useZoom(ref: RefObject<HTMLElement | null>, { doubleTap = false,
       apply(zoom.current * Math.exp(-e.deltaY / 200), anchorAt(e.clientX, e.clientY));
       if (zoom.current < 1.05) apply(1);
     };
-    const onDouble = (e: MouseEvent) => {
-      if (!doubleTap) return;
-      apply(zoom.current > 1 ? 1 : DOUBLE_TAP_ZOOM, anchorAt(e.clientX, e.clientY));
-    };
     // Safari su iOS: blocca il suo zoom a due dita
     const stopGesture = (e: Event) => e.preventDefault();
 
@@ -103,7 +101,6 @@ export function useZoom(ref: RefObject<HTMLElement | null>, { doubleTap = false,
     el.addEventListener("touchend", onEnd);
     el.addEventListener("touchcancel", onEnd);
     el.addEventListener("wheel", onWheel, { passive: false });
-    el.addEventListener("dblclick", onDouble);
     el.addEventListener("gesturestart", stopGesture);
     el.addEventListener("gesturechange", stopGesture);
     return () => {
@@ -112,14 +109,52 @@ export function useZoom(ref: RefObject<HTMLElement | null>, { doubleTap = false,
       el.removeEventListener("touchend", onEnd);
       el.removeEventListener("touchcancel", onEnd);
       el.removeEventListener("wheel", onWheel);
-      el.removeEventListener("dblclick", onDouble);
       el.removeEventListener("gesturestart", stopGesture);
       el.removeEventListener("gesturechange", stopGesture);
     };
-  }, [ref, apply, anchorAt, doubleTap]);
+  }, [ref, apply, anchorAt]);
 
   /** Vero se un pinch è finito da poco: il tocco va ignorato */
   const justPinched = useCallback(() => Date.now() - pinchedAt.current < 350, []);
 
-  return { zoom, reset, justPinched };
+  // Doppio tocco: il primo tocco aspetta un attimo; se ne arriva un secondo vicino è uno zoom,
+  // altrimenti parte l'azione normale del tocco (girare pagina, mostrare i comandi)
+  const pendingTap = useRef<{ timer: ReturnType<typeof setTimeout>; run: () => void; x: number; y: number; at: number } | null>(
+    null,
+  );
+  useEffect(() => () => clearTimeout(pendingTap.current?.timer), []);
+
+  const tap = useCallback(
+    (e: { clientX: number; clientY: number }, single: () => void) => {
+      const prev = pendingTap.current;
+      if (
+        prev &&
+        Date.now() - prev.at < DOUBLE_TAP_MS &&
+        Math.hypot(e.clientX - prev.x, e.clientY - prev.y) < DOUBLE_TAP_PX
+      ) {
+        clearTimeout(prev.timer);
+        pendingTap.current = null;
+        apply(zoom.current > 1 ? 1 : DOUBLE_TAP_ZOOM, anchorAt(e.clientX, e.clientY));
+        return;
+      }
+      // Due tocchi rapidi ma lontani sono due tocchi singoli: il primo parte subito, non si perde
+      if (prev) {
+        clearTimeout(prev.timer);
+        prev.run();
+      }
+      pendingTap.current = {
+        run: single,
+        x: e.clientX,
+        y: e.clientY,
+        at: Date.now(),
+        timer: setTimeout(() => {
+          pendingTap.current = null;
+          single();
+        }, DOUBLE_TAP_MS),
+      };
+    },
+    [apply, anchorAt],
+  );
+
+  return { zoom, reset, justPinched, tap };
 }

@@ -456,7 +456,7 @@ function VerticalView({
   onNext: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const { justPinched } = useZoom(ref, { doubleTap: true });
+  const { justPinched, tap } = useZoom(ref);
   // Finché non tocchi lo schermo, ogni immagine che si carica sopra la pagina di arrivo
   // sposterebbe la vista: la riportiamo sulla pagina giusta
   const restoring = useRef(startPage > 0);
@@ -494,7 +494,7 @@ function VerticalView({
   }, [pages, startPage, onPage, scrollToStart]);
 
   return (
-    <div className="vertical" ref={ref} onClick={() => !justPinched() && onTap()}>
+    <div className="vertical" ref={ref} onClick={(e) => !justPinched() && tap(e, onTap)}>
       <div className="vertical-pages">
         {pages.map((src, i) => (
           <img
@@ -555,7 +555,7 @@ function PagedView({
   const touch = useRef<{ x: number; y: number } | null>(null);
   const swiped = useRef(false);
   const ref = useRef<HTMLDivElement>(null);
-  const { zoom, reset, justPinched } = useZoom(ref);
+  const { zoom, reset, justPinched, tap: zoomTap } = useZoom(ref);
 
   // Ogni pagina nuova parte senza zoom
   useEffect(() => reset(), [page, reset]);
@@ -582,14 +582,9 @@ function PagedView({
     return () => window.removeEventListener("keydown", onKey);
   }, [rtl, forward, backward, blocked]);
 
-  function tap(e: React.MouseEvent) {
-    // il click che segue uno swipe non deve girare un'altra pagina
-    if (swiped.current) {
-      swiped.current = false;
-      return;
-    }
-    if (justPinched()) return;
-    const x = e.clientX / window.innerWidth;
+  /** Tocco singolo nel punto x (0–1 della larghezza) */
+  const sideTap = useRef<(x: number) => void>(() => {});
+  sideTap.current = (x) => {
     // Con lo zoom i lati servono a spostarsi, non a girare pagina
     if (zoom.current > 1) {
       if (x >= 0.33 && x <= 0.67) onTapCenter();
@@ -598,6 +593,18 @@ function PagedView({
     if (x < 0.33) (rtl ? forward : backward)();
     else if (x > 0.67) (rtl ? backward : forward)();
     else onTapCenter();
+  };
+
+  function tap(e: React.MouseEvent) {
+    // il click che segue uno swipe non deve girare un'altra pagina
+    if (swiped.current) {
+      swiped.current = false;
+      return;
+    }
+    if (justPinched()) return;
+    const x = e.clientX / window.innerWidth;
+    // L'azione parte dopo l'attesa del doppio tocco: legge dal ref la pagina aggiornata
+    zoomTap(e, () => sideTap.current(x));
   }
 
   return (
