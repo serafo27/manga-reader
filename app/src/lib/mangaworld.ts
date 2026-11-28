@@ -43,6 +43,14 @@ export interface Series {
   plot: string;
   altTitles: string;
   genres: string[];
+  /** Manga, Manhwa, Manhua… (le serie salvate prima di questi campi non li hanno) */
+  type?: string;
+  /** In corso, Finito, In pausa… */
+  status?: string;
+  /** Voto medio del sito, es. "9.26" */
+  rating?: string;
+  author?: string;
+  year?: string;
   /** In ordine di lettura: dal primo volume all'ultimo */
   volumes: Volume[];
 }
@@ -225,10 +233,23 @@ export function parseSeries(doc: Document, id: string, slug: string): Series {
     .reverse()
     .map((v) => ({ ...v, chapters: v.chapters.reverse() }));
 
+  // Scheda "Autore / Tipo / Stato / Anno" come coppie dt/dd
+  const facts = new Map<string, string>();
+  doc.querySelectorAll(".manga-facts dt").forEach((dt) => {
+    const key = clean(dt.textContent).replace(/:$/, "").toLowerCase();
+    const value = clean(dt.nextElementSibling?.textContent);
+    if (key && value) facts.set(key, value);
+  });
+
   return {
     id,
     slug,
     title,
+    type: facts.get("tipo"),
+    status: facts.get("stato"),
+    author: facts.get("autore"),
+    year: facts.get("anno di uscita"),
+    rating: clean(doc.querySelector(".rating-score strong")?.textContent) || undefined,
     cover: absolute(doc.querySelector(".manga-cover img")?.getAttribute("src")),
     plot: clean(doc.querySelector(".manga-plot")?.textContent),
     altTitles,

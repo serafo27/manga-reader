@@ -36,6 +36,13 @@ const SERIES = `
   <h1 class="manga-title display">Kingdom</h1>
   <p class="manga-alt"><strong>Titoli alternativi:</strong> キングダム, 王者天下</p>
   <a href="https://www.mangaworld.me/archive?genre=azione">Azione</a>
+  <div class="rating"><p class="rating-score"><strong class="display">9.26</strong>/10</p></div>
+  <dl class="fact-list manga-facts">
+    <div><dt>Autore:</dt><dd><a href="#">HARA Yasuhisa</a></dd></div>
+    <div><dt>Tipo:</dt><dd><a href="#">Manga</a></dd></div>
+    <div><dt>Stato:</dt><dd><a href="#">In corso</a></dd></div>
+    <div><dt>Anno di uscita:</dt><dd><a href="#">2006</a></dd></div>
+  </dl>
 </div>
 <p class="manga-plot">Nella Cina dei Regni Combattenti…</p>
 <div class="volume-list" data-chapters-list>
@@ -81,6 +88,7 @@ describe("parseSeries", () => {
     expect(s.title).toBe("Kingdom");
     expect(s.altTitles).toBe("キングダム, 王者天下");
     expect(s.genres).toEqual(["Azione"]);
+    expect([s.type, s.status, s.rating, s.author, s.year]).toEqual(["Manga", "In corso", "9.26", "HARA Yasuhisa", "2006"]);
     expect(s.volumes.map((v) => v.name)).toEqual(["Volume 01", "Volume 02"]);
     expect(allChapters(s).map((c) => c.id)).toEqual(["c1", "c2", "c3", "c4"]);
     expect(s.volumes[1].chapters[1]).toEqual({ id: "c4", title: "Capitolo 04", number: 4, date: "3 Gennaio 2021" });
