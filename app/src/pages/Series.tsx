@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Icon } from "../components/Icon";
 import {
   bookmarksForSeries,
@@ -51,6 +52,8 @@ export function SeriesPage() {
   // Si sceglie nelle Impostazioni
   const [listMode] = useState(getChapterListMode);
   const [readOpen, setReadOpen] = useState(false);
+  // Conferma prima di scaricare i prossimi capitoli
+  const [confirmDownload, setConfirmDownload] = useState(false);
   // Multiselezione: null = modalità normale
   const [selected, setSelected] = useState<Set<string> | null>(null);
   const anchor = useRef<string | undefined>(undefined);
@@ -307,7 +310,7 @@ export function SeriesPage() {
           <button
             className="next-download"
             disabled={nextToDownload.length === 0}
-            onClick={() => enqueue(series, nextToDownload.map((c) => c.id))}
+            onClick={() => setConfirmDownload(true)}
             aria-label={
               nextToDownload.length ? `Scarica i prossimi ${nextToDownload.length} capitoli` : "Prossimi capitoli già scaricati"
             }
@@ -377,6 +380,26 @@ export function SeriesPage() {
         </div>
       ) : (
         <BookmarkList bookmarks={bookmarks ?? []} />
+      )}
+
+      {confirmDownload && nextToDownload.length > 0 && (
+        <ConfirmDialog
+          title={nextToDownload.length === 1 ? "Scaricare il prossimo capitolo?" : `Scaricare i prossimi ${nextToDownload.length} capitoli?`}
+          confirmLabel={nextToDownload.length === 1 ? "Scarica" : `Scarica ${nextToDownload.length}`}
+          onConfirm={() => {
+            enqueue(series, nextToDownload.map((c) => c.id));
+            setConfirmDownload(false);
+          }}
+          onCancel={() => setConfirmDownload(false)}
+        >
+          <p>Li salvo sul telefono per leggerli anche senza connessione:</p>
+          <ul>
+            {nextToDownload.map((c) => (
+              <li key={c.id}>{c.title}</li>
+            ))}
+          </ul>
+          <p>Restano finché non li elimini dalla pagina Download. Puoi seguire lo scaricamento lì.</p>
+        </ConfirmDialog>
       )}
 
       {selected && (

@@ -318,7 +318,7 @@ function EdgeDialog({
   return (
     <>
       <button className="sheet-backdrop" aria-label="Resta su questo capitolo" onClick={onStay} />
-      <section className="edge-dialog" role="alertdialog" aria-modal="true" aria-labelledby="edge-title" aria-describedby="edge-text">
+      <section className="dialog" role="alertdialog" aria-modal="true" aria-labelledby="edge-title" aria-describedby="edge-text">
         <h2 id="edge-title">{isNext ? `Fine del ${current.toLowerCase()}` : `Inizio del ${current.toLowerCase()}`}</h2>
         <p id="edge-text">
           {target
@@ -327,7 +327,7 @@ function EdgeDialog({
               : `Vuoi tornare al ${target.title.toLowerCase()}?`
             : "Hai finito l'ultimo capitolo disponibile."}
         </p>
-        <div className="edge-actions">
+        <div className="dialog-actions">
           <button className="btn" onClick={onStay}>
             Resta qui
           </button>
