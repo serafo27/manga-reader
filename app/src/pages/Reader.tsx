@@ -16,7 +16,8 @@ import {
 } from "../lib/db";
 import { pageSource } from "../lib/downloads";
 import { useAsync, useDb } from "../lib/hooks";
-import { allChapters, fetchChapterPages, fetchSeries, type Series } from "../lib/mangaworld";
+import { allChapters, fetchChapterPages, fetchSeries, type Chapter, type Series } from "../lib/mangaworld";
+import { useZoom } from "../lib/zoom";
 
 interface Loaded {
   series?: Series;
@@ -69,6 +70,8 @@ export function Reader() {
   const [chrome, setChrome] = useState(true);
   const [page, setPage] = useState(0);
   const [toast, setToast] = useState<string>();
+  // Arrivati oltre la prima o l'ultima pagina: si chiede prima di cambiare capitolo
+  const [edge, setEdge] = useState<"prev" | "next" | null>(null);
   const bookmarks = useDb(() => bookmarksForSeries(id), [id]);
 
   const data = state.status === "ok" ? state.data : undefined;
@@ -118,7 +121,10 @@ export function Reader() {
   }, [flush]);
 
   const goChapter = useCallback(
-    (target?: { id: string }) => target && navigate(`/read/${id}/${slug}/${target.id}`, { replace: true }),
+    (target?: { id: string }) => {
+      setEdge(null);
+      if (target) navigate(`/read/${id}/${slug}/${target.id}`, { replace: true });
+    },
     [navigate, id, slug],
   );
 
@@ -213,8 +219,9 @@ export function Reader() {
             rtl={prefs.rtl}
             onPage={setPage}
             onTapCenter={() => setChrome((c) => !c)}
-            onEnd={() => (next ? goChapter(next) : setChrome(true))}
-            onStart={() => goChapter(prev)}
+            onEnd={() => setEdge("next")}
+            onStart={() => prev && setEdge("prev")}
+            blocked={edge !== null}
           />
         ))}
 
@@ -253,6 +260,17 @@ export function Reader() {
         </div>
       )}
 
+      {edge && (
+        <EdgeDialog
+          kind={edge}
+          current={chapterTitle}
+          target={edge === "next" ? next : prev}
+          onGo={() => goChapter(edge === "next" ? next : prev)}
+          onStay={() => setEdge(null)}
+          onExit={exit}
+        />
+      )}
+
       {sheet && (
         <ModeSheet
           seriesTitle={title}
@@ -265,6 +283,67 @@ export function Reader() {
         />
       )}
     </div>
+  );
+}
+
+function EdgeDialog({
+  kind,
+  current,
+  target,
+  onGo,
+  onStay,
+  onExit,
+}: {
+  kind: "prev" | "next";
+  current: string;
+  target?: Chapter;
+  onGo: () => void;
+  onStay: () => void;
+  onExit: () => void;
+}) {
+  const goRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    goRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      // Le frecce non devono girare pagina mentre la domanda è aperta
+      e.stopImmediatePropagation();
+      if (e.key === "Escape") onStay();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [onStay]);
+
+  const isNext = kind === "next";
+  return (
+    <>
+      <button className="sheet-backdrop" aria-label="Resta su questo capitolo" onClick={onStay} />
+      <section className="edge-dialog" role="alertdialog" aria-modal="true" aria-labelledby="edge-title" aria-describedby="edge-text">
+        <h2 id="edge-title">{isNext ? `Fine del ${current.toLowerCase()}` : `Inizio del ${current.toLowerCase()}`}</h2>
+        <p id="edge-text">
+          {target
+            ? isNext
+              ? `Vuoi passare al ${target.title.toLowerCase()}?`
+              : `Vuoi tornare al ${target.title.toLowerCase()}?`
+            : "Hai finito l'ultimo capitolo disponibile."}
+        </p>
+        <div className="edge-actions">
+          <button className="btn" onClick={onStay}>
+            Resta qui
+          </button>
+          {target ? (
+            <button className="btn btn-primary" ref={goRef} onClick={onGo}>
+              <Icon name={isNext ? "next" : "prev"} size={18} />
+              {isNext ? "Prossimo" : "Precedente"}
+            </button>
+          ) : (
+            <button className="btn btn-primary" ref={goRef} onClick={onExit}>
+              Torna alla serie
+            </button>
+          )}
+        </div>
+      </section>
+    </>
   );
 }
 
@@ -377,6 +456,7 @@ function VerticalView({
   onNext: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const { justPinched } = useZoom(ref, { doubleTap: true });
   // Finché non tocchi lo schermo, ogni immagine che si carica sopra la pagina di arrivo
   // sposterebbe la vista: la riportiamo sulla pagina giusta
   const restoring = useRef(startPage > 0);
@@ -414,23 +494,25 @@ function VerticalView({
   }, [pages, startPage, onPage, scrollToStart]);
 
   return (
-    <div className="vertical" ref={ref} onClick={onTap}>
-      {pages.map((src, i) => (
-        <img
-          key={src}
-          id={`p${i}`}
-          data-index={i}
-          src={src}
-          alt={`Pagina ${i + 1}`}
-          // Le pagine fino a quella di arrivo si caricano subito, così la posizione è esatta
-          loading={i <= startPage + 2 ? "eager" : "lazy"}
-          decoding="async"
-          onLoad={(e) => {
-            e.currentTarget.classList.add("is-loaded");
-            if (i <= startPage) scrollToStart();
-          }}
-        />
-      ))}
+    <div className="vertical" ref={ref} onClick={() => !justPinched() && onTap()}>
+      <div className="vertical-pages">
+        {pages.map((src, i) => (
+          <img
+            key={src}
+            id={`p${i}`}
+            data-index={i}
+            src={src}
+            alt={`Pagina ${i + 1}`}
+            // Le pagine fino a quella di arrivo si caricano subito, così la posizione è esatta
+            loading={i <= startPage + 2 ? "eager" : "lazy"}
+            decoding="async"
+            onLoad={(e) => {
+              e.currentTarget.classList.add("is-loaded");
+              if (i <= startPage) scrollToStart();
+            }}
+          />
+        ))}
+      </div>
       <div className="chapter-end">
         {next ? (
           <button
@@ -458,6 +540,7 @@ function PagedView({
   onTapCenter,
   onEnd,
   onStart,
+  blocked,
 }: {
   pages: string[];
   page: number;
@@ -466,9 +549,16 @@ function PagedView({
   onTapCenter: () => void;
   onEnd: () => void;
   onStart: () => void;
+  /** Una finestra è aperta sopra: niente tasti */
+  blocked: boolean;
 }) {
   const touch = useRef<{ x: number; y: number } | null>(null);
   const swiped = useRef(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const { zoom, reset, justPinched } = useZoom(ref);
+
+  // Ogni pagina nuova parte senza zoom
+  useEffect(() => reset(), [page, reset]);
 
   const forward = useCallback(() => (page < pages.length - 1 ? onPage(page + 1) : onEnd()), [page, pages.length, onPage, onEnd]);
   const backward = useCallback(() => (page > 0 ? onPage(page - 1) : onStart()), [page, onPage, onStart]);
@@ -484,12 +574,13 @@ function PagedView({
   // Frecce della tastiera, utili da computer
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (blocked) return;
       if (e.key === "ArrowLeft") (rtl ? forward : backward)();
       if (e.key === "ArrowRight") (rtl ? backward : forward)();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [rtl, forward, backward]);
+  }, [rtl, forward, backward, blocked]);
 
   function tap(e: React.MouseEvent) {
     // il click che segue uno swipe non deve girare un'altra pagina
@@ -497,7 +588,13 @@ function PagedView({
       swiped.current = false;
       return;
     }
+    if (justPinched()) return;
     const x = e.clientX / window.innerWidth;
+    // Con lo zoom i lati servono a spostarsi, non a girare pagina
+    if (zoom.current > 1) {
+      if (x >= 0.33 && x <= 0.67) onTapCenter();
+      return;
+    }
     if (x < 0.33) (rtl ? forward : backward)();
     else if (x > 0.67) (rtl ? backward : forward)();
     else onTapCenter();
@@ -506,12 +603,13 @@ function PagedView({
   return (
     <div
       className="paged"
+      ref={ref}
       onClick={tap}
       onTouchStart={(e) => (touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY })}
       onTouchEnd={(e) => {
         const start = touch.current;
         touch.current = null;
-        if (!start || e.touches.length > 0) return;
+        if (!start || e.touches.length > 0 || zoom.current > 1) return;
         const dx = e.changedTouches[0].clientX - start.x;
         const dy = e.changedTouches[0].clientY - start.y;
         if (Math.abs(dx) < 50 || Math.abs(dy) > Math.abs(dx)) return;
@@ -522,7 +620,9 @@ function PagedView({
         else (rtl ? backward : forward)();
       }}
     >
-      {pages[page] && <img key={pages[page]} src={pages[page]} alt={`Pagina ${page + 1}`} />}
+      <div className="paged-page">
+        {pages[page] && <img key={pages[page]} src={pages[page]} alt={`Pagina ${page + 1}`} />}
+      </div>
     </div>
   );
 }
