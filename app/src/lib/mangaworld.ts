@@ -1,0 +1,188 @@
+// Tutto quello che sa di MangaWorld: indirizzi e lettura dell'HTML.
+// Se il sito cambia markup o dominio, si corregge solo questo file.
+
+import { fetchDocument } from "./proxy";
+
+export const MW_BASE = "https://www.mangaworld.me";
+
+export interface SeriesSummary {
+  id: string;
+  slug: string;
+  title: string;
+  cover: string;
+  type?: string;
+  status?: string;
+  rating?: string;
+}
+
+export interface SearchResult {
+  items: SeriesSummary[];
+  page: number;
+  totalPages: number;
+  total?: number;
+}
+
+export interface Chapter {
+  id: string;
+  title: string;
+  /** Numero del capitolo, quando il titolo lo dice ("Capitolo 12.5" → 12.5) */
+  number: number | null;
+  date?: string;
+}
+
+export interface Volume {
+  name: string;
+  chapters: Chapter[];
+}
+
+export interface Series {
+  id: string;
+  slug: string;
+  title: string;
+  cover: string;
+  plot: string;
+  altTitles: string;
+  genres: string[];
+  /** In ordine di lettura: dal primo volume all'ultimo */
+  volumes: Volume[];
+}
+
+export const seriesUrl = (id: string, slug: string) => `${MW_BASE}/manga/${id}/${slug}`;
+export const chapterUrl = (id: string, slug: string, chapterId: string) =>
+  `${seriesUrl(id, slug)}/read/${chapterId}`;
+
+/** Tutti i capitoli della serie in ordine di lettura */
+export function allChapters(series: Series): Chapter[] {
+  return series.volumes.flatMap((v) => v.chapters);
+}
+
+const SERIES_PATH_RE = /\/manga\/(\d+)\/([^/?#]+)/;
+
+/** Ricava id e slug da un link a una serie o a un capitolo di MangaWorld */
+export function parseSeriesLink(href: string): { id: string; slug: string } | null {
+  const m = SERIES_PATH_RE.exec(href);
+  return m ? { id: m[1], slug: m[2] } : null;
+}
+
+const clean = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim();
+
+function absolute(src: string | null | undefined): string {
+  if (!src) return "";
+  try {
+    return new URL(src, MW_BASE).toString();
+  } catch {
+    return "";
+  }
+}
+
+export function chapterNumber(title: string): number | null {
+  const m = /capitolo\s*(\d+(?:[.,]\d+)?)/i.exec(title) ?? /(\d+(?:[.,]\d+)?)/.exec(title);
+  return m ? Number(m[1].replace(",", ".")) : null;
+}
+
+// ---------- Ricerca ----------
+
+export function parseSearch(doc: Document, page: number): SearchResult {
+  const items: SeriesSummary[] = [];
+  doc.querySelectorAll("article.archive-card").forEach((card) => {
+    const link = card.querySelector<HTMLAnchorElement>(".card-title a");
+    const ids = parseSeriesLink(link?.getAttribute("href") ?? "");
+    if (!link || !ids) return;
+    items.push({
+      ...ids,
+      title: clean(link.textContent),
+      cover: absolute(card.querySelector(".card-cover img")?.getAttribute("src")),
+      type: clean(card.querySelector(".card-tags .tag")?.textContent) || undefined,
+      status: clean(card.querySelector(".card-tags .status")?.textContent) || undefined,
+      rating: clean(card.querySelector(".rating-chip strong")?.textContent) || undefined,
+    });
+  });
+
+  let totalPages = page;
+  doc.querySelectorAll<HTMLAnchorElement>('a[href*="page="]').forEach((a) => {
+    const n = Number(/[?&]page=(\d+)/.exec(a.getAttribute("href") ?? "")?.[1]);
+    if (n > totalPages) totalPages = n;
+  });
+
+  const countText = clean(doc.querySelector(".filters-count")?.textContent);
+  const total = /(\d+)/.exec(countText)?.[1];
+  return { items, page, totalPages, total: total ? Number(total) : undefined };
+}
+
+export async function search(keyword: string, page = 1, signal?: AbortSignal): Promise<SearchResult> {
+  const params = new URLSearchParams({ keyword });
+  if (page > 1) params.set("page", String(page));
+  const doc = await fetchDocument(`${MW_BASE}/archive?${params}`, signal);
+  return parseSearch(doc, page);
+}
+
+// ---------- Serie ----------
+
+export function parseSeries(doc: Document, id: string, slug: string): Series {
+  const title = clean(doc.querySelector("h1.manga-title")?.textContent);
+  if (!title) throw new Error("Questa pagina non sembra una serie di MangaWorld.");
+
+  const altTitles = clean(doc.querySelector(".manga-alt")?.textContent).replace(/^Titoli alternativi:\s*/i, "");
+  const genres = Array.from(doc.querySelectorAll('.manga-info a[href*="genre="]'), (a) => clean(a.textContent));
+
+  // Il sito elenca dal volume più recente al primo, e dentro ogni volume dal capitolo più recente:
+  // li rigiriamo in ordine di lettura. I capitoli fuori da un volume finiscono in un gruppo a sé.
+  const byVolume = new Map<Element | null, Volume>();
+  doc.querySelectorAll("li.ch-row").forEach((row) => {
+    const a = row.querySelector<HTMLAnchorElement>("a.ch");
+    const chapterId = row.getAttribute("data-chapter") ?? /\/read\/([^/?#]+)/.exec(a?.getAttribute("href") ?? "")?.[1];
+    if (!a || !chapterId) return;
+    const volumeEl = row.closest(".volume");
+    let volume = byVolume.get(volumeEl);
+    if (!volume) {
+      volume = { name: clean(volumeEl?.querySelector(".volume-name")?.textContent) || "Capitoli", chapters: [] };
+      byVolume.set(volumeEl, volume);
+    }
+    const chTitle = clean(row.querySelector(".ch-name")?.textContent) || clean(a.textContent);
+    volume.chapters.push({
+      id: chapterId,
+      title: chTitle,
+      number: chapterNumber(chTitle),
+      date: clean(row.querySelector(".ch-date")?.textContent) || undefined,
+    });
+  });
+
+  const volumes = Array.from(byVolume.values())
+    .reverse()
+    .map((v) => ({ ...v, chapters: v.chapters.reverse() }));
+
+  return {
+    id,
+    slug,
+    title,
+    cover: absolute(doc.querySelector(".manga-cover img")?.getAttribute("src")),
+    plot: clean(doc.querySelector(".manga-plot")?.textContent),
+    altTitles,
+    genres: Array.from(new Set(genres)),
+    volumes,
+  };
+}
+
+export async function fetchSeries(id: string, slug: string, signal?: AbortSignal): Promise<Series> {
+  const doc = await fetchDocument(seriesUrl(id, slug), signal);
+  return parseSeries(doc, id, slug);
+}
+
+// ---------- Capitolo ----------
+
+export function parseChapterPages(doc: Document): string[] {
+  const pages = Array.from(doc.querySelectorAll("img.reader-page"), (img) => absolute(img.getAttribute("src")));
+  const unique = Array.from(new Set(pages.filter(Boolean)));
+  if (!unique.length) throw new Error("Non ho trovato le pagine di questo capitolo.");
+  return unique;
+}
+
+export async function fetchChapterPages(
+  id: string,
+  slug: string,
+  chapterId: string,
+  signal?: AbortSignal,
+): Promise<string[]> {
+  const doc = await fetchDocument(chapterUrl(id, slug, chapterId), signal);
+  return parseChapterPages(doc);
+}

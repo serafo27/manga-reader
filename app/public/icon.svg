@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <pattern id="tone" width="22" height="22" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <circle cx="11" cy="11" r="4.2" fill="#F4C531"/>
+    </pattern>
+    <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="1"/>
+    </linearGradient>
+    <mask id="m"><rect width="512" height="512" fill="url(#fade)"/></mask>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="#1B1F3B"/>
+  <rect width="512" height="512" rx="112" fill="url(#tone)" mask="url(#m)" opacity=".55"/>
+  <path d="M150 128h212v52h-80v204h-52V180h-80z" fill="#ECEAF4"/>
+</svg>

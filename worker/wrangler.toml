@@ -1,0 +1,9 @@
+name = "manga-reader-proxy"
+main = "src/index.ts"
+compatibility_date = "2025-10-01"
+
+[vars]
+# Origini dell'app che possono chiamare il proxy. Aggiungi qui l'indirizzo di GitHub Pages.
+ALLOWED_ORIGINS = "http://localhost:5173,http://localhost:4173,https://serafo27.github.io"
+
+# Il TOKEN non va qui: in produzione `npx wrangler secret put TOKEN`, in locale nel file .dev.vars
