@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Icon } from "../components/Icon";
 import { SeriesCard } from "../components/SeriesCard";
+import { Welcome } from "../components/Welcome";
 import { Resume, type ResumeItem } from "../components/Resume";
 import { getLibraryView, getResumeStyle, saveLibraryView, type LibraryView } from "../lib/config";
 import { allBookmarks, allProgress, librarySeries, type ProgressRecord } from "../lib/db";
@@ -41,7 +42,15 @@ export function Library() {
       .sort((a, b) => (b.progress?.updatedAt ?? b.addedAt ?? 0) - (a.progress?.updatedAt ?? a.addedAt ?? 0));
   }, []);
 
+  // Il benvenuto resta finché si è sulla pagina, anche dopo le prime serie aggiunte col +
+  const [welcome, setWelcome] = useState<boolean>();
+  useEffect(() => {
+    if (data) setWelcome((w) => w ?? data.length === 0);
+  }, [data]);
+  const libraryIds = useMemo(() => new Set((data ?? []).map((s) => s.id)), [data]);
+
   if (!data) return null;
+  const showWelcome = welcome || data.length === 0;
 
   // Le ultime 3 serie con un vero punto di lettura (non solo capitoli segnati come letti)
   const recent: ResumeItem[] = [];
@@ -76,43 +85,40 @@ export function Library() {
 
       {recent.length > 0 && <Resume items={recent} style={getResumeStyle()} />}
 
-      <div className="list-head" style={{ marginTop: 0, marginBottom: 14 }}>
-        <div className="segmented" role="tablist" aria-label="Libreria">
-          <button role="tab" aria-selected={tab === "series"} onClick={() => setTab("series")}>
-            Serie{data.length ? ` (${data.length})` : ""}
-          </button>
-          <button role="tab" aria-selected={tab === "bookmarks"} onClick={() => setTab("bookmarks")}>
-            Segnalibri{bookmarks?.length ? ` (${bookmarks.length})` : ""}
-          </button>
-        </div>
-        {tab === "series" && data.length > 0 && (
-          <div className="segmented view-switch" role="radiogroup" aria-label="Visualizzazione">
-            {VIEWS.map((v) => (
-              <button
-                key={v.id}
-                role="radio"
-                aria-checked={view === v.id}
-                aria-label={v.label}
-                title={v.label}
-                onClick={() => chooseView(v.id)}
-              >
-                <Icon name={v.icon} size={16} />
-              </button>
-            ))}
+      {showWelcome && <Welcome libraryIds={libraryIds} />}
+
+      {(data.length > 0 || (bookmarks?.length ?? 0) > 0) && (
+        <div className="list-head" style={{ marginTop: showWelcome ? 24 : 0, marginBottom: 14 }}>
+          <div className="segmented" role="tablist" aria-label="Libreria">
+            <button role="tab" aria-selected={tab === "series"} onClick={() => setTab("series")}>
+              Serie{data.length ? ` (${data.length})` : ""}
+            </button>
+            <button role="tab" aria-selected={tab === "bookmarks"} onClick={() => setTab("bookmarks")}>
+              Segnalibri{bookmarks?.length ? ` (${bookmarks.length})` : ""}
+            </button>
           </div>
-        )}
-      </div>
+          {tab === "series" && data.length > 0 && (
+            <div className="segmented view-switch" role="radiogroup" aria-label="Visualizzazione">
+              {VIEWS.map((v) => (
+                <button
+                  key={v.id}
+                  role="radio"
+                  aria-checked={view === v.id}
+                  aria-label={v.label}
+                  title={v.label}
+                  onClick={() => chooseView(v.id)}
+                >
+                  <Icon name={v.icon} size={16} />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {tab === "bookmarks" ? (
         <BookmarkList bookmarks={bookmarks ?? []} showSeries />
-      ) : data.length === 0 ? (
-        <div className="empty">
-          <p>La libreria è vuota. Cerca una serie e aggiungila per ritrovarla qui.</p>
-          <Link className="btn btn-primary" to="/search">
-            Cerca una serie
-          </Link>
-        </div>
-      ) : (
+      ) : data.length === 0 ? null : (
         <div className={view === "list" ? "series-list" : `grid${view === "small" ? " grid-small" : ""}`}>
           {data.map((s) => {
             const info = readingInfo(s.series, s.progress);

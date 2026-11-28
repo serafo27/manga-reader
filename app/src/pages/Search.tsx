@@ -5,15 +5,15 @@ import { SeriesCard } from "../components/SeriesCard";
 import { TrendingSection } from "../components/Trending";
 import { addRecentSearch, clearRecentSearches, getRecentSearches } from "../lib/config";
 import { useAsync } from "../lib/hooks";
-import { parseSeriesLink, search, type SearchResult, type SeriesSummary } from "../lib/mangaworld";
+import { genreLabel, parseSeriesLink, searchArchive, type SearchResult, type SeriesSummary } from "../lib/mangaworld";
 
 // Le risposte di MangaWorld per ogni testo cercato restano in memoria finché l'app è aperta
 const cache = new Map<string, Promise<SearchResult>>();
-function cachedSearch(q: string, page = 1): Promise<SearchResult> {
-  const key = `${q.toLowerCase()}|${page}`;
+function cachedSearch(q: string, page = 1, genre = ""): Promise<SearchResult> {
+  const key = `${q.toLowerCase()}|${genre}|${page}`;
   let hit = cache.get(key);
   if (!hit) {
-    hit = search(q, page);
+    hit = searchArchive({ keyword: q, genre }, page);
     hit.catch(() => cache.delete(key));
     cache.set(key, hit);
   }
@@ -41,6 +41,11 @@ export function SearchPage() {
   const [params, setParams] = useSearchParams();
   const q = params.get("q") ?? "";
   const page = Number(params.get("page") ?? "1");
+  // Un genere scelto dalla homepage: si cerca nell'archivio filtrato
+  const genre = params.get("genre") ?? "";
+  const browsing = !!(q || genre);
+  /** Parametri della pagina attuale, per il cambio pagina */
+  const current = (p: number) => ({ ...(q ? { q } : {}), ...(genre ? { genre } : {}), page: String(p) });
 
   const [input, setInput] = useState(q);
   const [open, setOpen] = useState(false);
@@ -78,7 +83,10 @@ export function SearchPage() {
     };
   }, [term]);
 
-  const results = useAsync<SearchResult | null>(() => (q ? cachedSearch(q, page) : Promise.resolve(null)), [q, page]);
+  const results = useAsync<SearchResult | null>(
+    () => (browsing ? cachedSearch(q, page, genre) : Promise.resolve(null)),
+    [q, page, genre],
+  );
 
   const showSuggestions = open && term.length >= MIN_CHARS && term !== q;
   const options = useMemo(() => suggest.items, [suggest.items]);
@@ -162,7 +170,7 @@ export function SearchPage() {
             onFocus={() => setOpen(true)}
             onBlur={() => setTimeout(() => setOpen(false), 150)}
             onKeyDown={onKeyDown}
-            autoFocus={!q}
+            autoFocus={!browsing}
           />
           {input && (
             <button
@@ -221,7 +229,18 @@ export function SearchPage() {
         )}
       </form>
 
-      {!q && recent.length > 0 && (
+      {genre && (
+        <div className="genre-filter">
+          <span>
+            Genere: <strong>{genreLabel(genre)}</strong>
+          </span>
+          <button className="icon-btn" onClick={() => setParams(q ? { q } : {})} aria-label="Togli il filtro per genere">
+            <Icon name="close" size={16} />
+          </button>
+        </div>
+      )}
+
+      {!browsing && recent.length > 0 && (
         <section className="recent">
           <div className="recent-head">
             <h2 className="section-title">Ricerche recenti</h2>
@@ -247,17 +266,21 @@ export function SearchPage() {
         </section>
       )}
 
-      {!q && <TrendingSection />}
+      {!browsing && <TrendingSection />}
 
       {results.status === "error" && <p className="notice notice-error">{results.error.message}</p>}
-      {results.status === "loading" && q && !result && <p className="notice">Cerco “{q}”…</p>}
+      {results.status === "loading" && browsing && !result && <p className="notice">Cerco…</p>}
 
       {result && (
         <>
           <p className="result-count">
             {result.items.length === 0
-              ? `Nessuna serie trovata per “${q}”. Prova con il titolo originale o in inglese.`
-              : `${result.total ?? result.items.length} risultati per “${q}”`}
+              ? q
+                ? `Nessuna serie trovata per “${q}”. Prova con il titolo originale o in inglese.`
+                : "Nessuna serie trovata."
+              : q
+                ? `${result.total ?? result.items.length} risultati per “${q}”`
+                : `${result.total ?? result.items.length} serie`}
           </p>
           <div className={`grid${results.status === "loading" ? " is-stale" : ""}`}>
             {result.items.map((s) => (
@@ -273,7 +296,7 @@ export function SearchPage() {
           </div>
           {result.totalPages > 1 && (
             <div className="pager">
-              <button className="btn btn-small" disabled={page <= 1} onClick={() => setParams({ q, page: String(page - 1) })}>
+              <button className="btn btn-small" disabled={page <= 1} onClick={() => setParams(current(page - 1))}>
                 Precedente
               </button>
               <span>
@@ -282,7 +305,7 @@ export function SearchPage() {
               <button
                 className="btn btn-small"
                 disabled={page >= result.totalPages}
-                onClick={() => setParams({ q, page: String(page + 1) })}
+                onClick={() => setParams(current(page + 1))}
               >
                 Successiva
               </button>

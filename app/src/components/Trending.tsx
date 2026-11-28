@@ -12,7 +12,7 @@ const PERIODS: { id: TrendPeriod; label: string }[] = [
 
 // Una sola richiesta finché l'app è aperta; se fallisce si riprova alla prossima apertura della pagina
 let cached: Promise<Trending> | null = null;
-function loadTrending(): Promise<Trending> {
+export function loadTrending(): Promise<Trending> {
   cached ??= fetchTrending().catch((e: Error) => {
     cached = null;
     throw e;

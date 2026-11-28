@@ -110,11 +110,40 @@ export function parseSearch(doc: Document, page: number): SearchResult {
 }
 
 export async function search(keyword: string, page = 1, signal?: AbortSignal): Promise<SearchResult> {
-  const params = new URLSearchParams({ keyword });
+  return searchArchive({ keyword }, page, signal);
+}
+
+/** L'archivio del sito, filtrato per testo e/o genere */
+export async function searchArchive(
+  filter: { keyword?: string; genre?: string },
+  page = 1,
+  signal?: AbortSignal,
+): Promise<SearchResult> {
+  const params = new URLSearchParams();
+  if (filter.keyword) params.set("keyword", filter.keyword);
+  if (filter.genre) params.set("genre", filter.genre);
   if (page > 1) params.set("page", String(page));
   const doc = await fetchDocument(`${MW_BASE}/archive?${params}`, signal);
   return parseSearch(doc, page);
 }
+
+/** Generi dell'archivio (valori del parametro genre= del sito), i più comuni per primi */
+export const GENRES: { slug: string; label: string }[] = [
+  { slug: "azione", label: "Azione" },
+  { slug: "avventura", label: "Avventura" },
+  { slug: "romantico", label: "Romantico" },
+  { slug: "commedia", label: "Commedia" },
+  { slug: "fantasy", label: "Fantasy" },
+  { slug: "drammatico", label: "Drammatico" },
+  { slug: "horror", label: "Horror" },
+  { slug: "mistero", label: "Mistero" },
+  { slug: "slice-of-life", label: "Slice of life" },
+  { slug: "sport", label: "Sport" },
+  { slug: "sci-fi", label: "Sci-fi" },
+  { slug: "psicologico", label: "Psicologico" },
+];
+
+export const genreLabel = (slug: string) => GENRES.find((g) => g.slug === slug)?.label ?? slug;
 
 // ---------- Più letti (classifiche della homepage) ----------
 
