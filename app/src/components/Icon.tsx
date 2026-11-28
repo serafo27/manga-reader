@@ -19,6 +19,9 @@ const paths = {
   scroll: "M7 3h10v6H7zM7 11h10v6H7zM7 19h10v2H7z",
   hand: "M9 11V6a1.5 1.5 0 0 1 3 0v5M12 10V8.5a1.5 1.5 0 0 1 3 0V11M15 10.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-2.7L4 16a1.5 1.5 0 0 1 2.4-1.8L9 16.5",
   select: "M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM8.5 12l2.5 2.5 4.5-5",
+  gridLarge: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+  gridSmall: "M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM4 16h4v4H4zM10 16h4v4h-4zM16 16h4v4h-4z",
+  list: "M4 5h4v5H4zM11 6.5h9M11 9h6M4 14h4v5H4zM11 15.5h9M11 18h6",
   history: "M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4M12 8v4l3 2",
 } as const;
 

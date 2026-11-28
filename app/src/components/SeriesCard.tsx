@@ -9,9 +9,30 @@ interface Props {
   meta?: string;
   /** Avanzamento da 0 a 1 */
   progress?: number;
+  /** Riga orizzontale con copertina piccola, per la vista a lista */
+  row?: boolean;
 }
 
-export function SeriesCard({ id, slug, title, cover, meta, progress }: Props) {
+export function SeriesCard({ id, slug, title, cover, meta, progress, row = false }: Props) {
+  if (row) {
+    return (
+      <Link className="series-row" to={`/series/${id}/${slug}`}>
+        <div className="cover">{cover && <img src={cover} alt="" loading="lazy" decoding="async" />}</div>
+        <div className="series-row-body">
+          <h3 className="series-card-title">{title}</h3>
+          {meta && <p className="series-card-meta">{meta}</p>}
+          {progress !== undefined && (
+            <div className="series-row-progress">
+              <div className="bar" aria-hidden="true">
+                <i style={{ width: `${Math.max(2, progress * 100)}%` }} />
+              </div>
+              <span>{Math.round(progress * 100)}%</span>
+            </div>
+          )}
+        </div>
+      </Link>
+    );
+  }
   return (
     <Link className="series-card" to={`/series/${id}/${slug}`}>
       <div className="cover">{cover && <img src={cover} alt="" loading="lazy" decoding="async" />}</div>

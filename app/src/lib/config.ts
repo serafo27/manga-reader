@@ -86,6 +86,29 @@ export function saveReadingPrefs(seriesId: string, prefs: ReadingPrefs, onlyThis
   localStorage.setItem(PREFS_KEY, JSON.stringify(next));
 }
 
+// ---------- Visualizzazione della libreria ----------
+
+export type LibraryView = "large" | "small" | "list";
+
+const VIEW_KEY = "tankobon.libraryView";
+
+export function getLibraryView(): LibraryView {
+  try {
+    const v = localStorage.getItem(VIEW_KEY);
+    return v === "small" || v === "list" ? v : "large";
+  } catch {
+    return "large";
+  }
+}
+
+export function saveLibraryView(view: LibraryView): void {
+  try {
+    localStorage.setItem(VIEW_KEY, view);
+  } catch {
+    // Senza spazio locale resta valida solo per questa sessione
+  }
+}
+
 // ---------- Ricerche recenti ----------
 
 const RECENT_KEY = "tankobon.recent";

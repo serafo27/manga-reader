@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Icon } from "../components/Icon";
 import { SeriesCard } from "../components/SeriesCard";
+import { getLibraryView, saveLibraryView, type LibraryView } from "../lib/config";
 import { allBookmarks, allProgress, librarySeries, type ProgressRecord } from "../lib/db";
 import { useDb } from "../lib/hooks";
 import { allChapters, type Series } from "../lib/mangaworld";
@@ -10,14 +11,26 @@ import { BookmarkList } from "./Series";
 function readingInfo(series: Series, progress?: ProgressRecord) {
   const chapters = allChapters(series);
   if (!progress) return { meta: `${chapters.length} capitoli`, ratio: undefined, current: undefined };
-  const current = chapters.find((c) => c.id === progress.chapterId);
+  // Senza pagine il progresso viene solo da capitoli segnati come letti: non c'è un punto di lettura
+  const current = progress.pageCount > 0 ? chapters.find((c) => c.id === progress.chapterId) : undefined;
   const read = new Set(progress.read);
   const ratio = chapters.length ? chapters.filter((c) => read.has(c.id)).length / chapters.length : 0;
   return { meta: current ? current.title : `${chapters.length} capitoli`, ratio, current };
 }
 
+const VIEWS = [
+  { id: "large", label: "Griglia grande", icon: "gridLarge" },
+  { id: "small", label: "Griglia piccola", icon: "gridSmall" },
+  { id: "list", label: "Lista", icon: "list" },
+] as const;
+
 export function Library() {
   const [tab, setTab] = useState<"series" | "bookmarks">("series");
+  const [view, setView] = useState<LibraryView>(getLibraryView);
+  const chooseView = (v: LibraryView) => {
+    setView(v);
+    saveLibraryView(v);
+  };
   const bookmarks = useDb(allBookmarks, []);
   const data = useDb(async () => {
     const [series, progress] = await Promise.all([librarySeries(), allProgress()]);
@@ -64,6 +77,22 @@ export function Library() {
             Segnalibri{bookmarks?.length ? ` (${bookmarks.length})` : ""}
           </button>
         </div>
+        {tab === "series" && data.length > 0 && (
+          <div className="segmented view-switch" role="radiogroup" aria-label="Visualizzazione">
+            {VIEWS.map((v) => (
+              <button
+                key={v.id}
+                role="radio"
+                aria-checked={view === v.id}
+                aria-label={v.label}
+                title={v.label}
+                onClick={() => chooseView(v.id)}
+              >
+                <Icon name={v.icon} size={16} />
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {tab === "bookmarks" ? (
@@ -76,7 +105,7 @@ export function Library() {
           </Link>
         </div>
       ) : (
-        <div className="grid">
+        <div className={view === "list" ? "series-list" : `grid${view === "small" ? " grid-small" : ""}`}>
           {data.map((s) => {
             const info = readingInfo(s.series, s.progress);
             return (
@@ -88,6 +117,7 @@ export function Library() {
                 cover={s.series.cover}
                 meta={info.meta}
                 progress={info.ratio}
+                row={view === "list"}
               />
             );
           })}

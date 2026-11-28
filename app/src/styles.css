@@ -364,6 +364,66 @@ a {
   grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
   gap: 16px 12px;
 }
+.grid-small {
+  /* Tre colonne anche sui telefoni stretti, di più sugli schermi larghi */
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 8px;
+}
+@media (min-width: 600px) {
+  .grid-small {
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  }
+}
+.grid-small .series-card-title {
+  font-size: 12px;
+}
+.grid-small .series-card-meta {
+  display: none;
+}
+.series-list {
+  display: grid;
+}
+.series-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.series-row .cover {
+  width: 48px;
+  flex: none;
+  border-radius: 4px;
+}
+.series-row-body {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.series-row .series-card-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.series-row-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+.series-row-progress .bar {
+  flex: 1;
+}
+.view-switch button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  padding: 0;
+}
 .grid.is-stale {
   opacity: 0.5;
 }
