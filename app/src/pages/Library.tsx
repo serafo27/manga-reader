@@ -6,6 +6,7 @@ import { Welcome } from "../components/Welcome";
 import { Resume, type ResumeItem } from "../components/Resume";
 import { History } from "../components/History";
 import { OptionsSheet } from "../components/OptionsSheet";
+import { ShelfMenu } from "../components/ShelfMenu";
 import { getLibrarySort, getLibraryView, getResumeStyle, saveLibrarySort, saveLibraryView, type LibraryView } from "../lib/config";
 import { matchesQuery, SHELVES, shelfOf, SORTS, sortSeries, type LibrarySort, type Shelf } from "../lib/shelves";
 import { allBookmarks, allProgress, librarySeries, type ProgressRecord, type SeriesRecord } from "../lib/db";
@@ -78,6 +79,8 @@ export function Library() {
   const withShelf = data.map((s) => ({ ...s, shelf: shelfOf(s, s.progress) }));
   const counts = new Map<Shelf, number>();
   for (const s of withShelf) counts.set(s.shelf, (counts.get(s.shelf) ?? 0) + 1);
+  // Da SEARCH_FROM serie in su: ricerca e scaffale in una riga sotto le schede; prima, scaffale nel pannello
+  const manyShelves = data.length >= SEARCH_FROM;
   const visible = sortSeries(
     withShelf.filter((s) => (shelf === "all" || s.shelf === shelf) && matchesQuery(s, query)),
     sort,
@@ -132,37 +135,30 @@ export function Library() {
             </button>
           </div>
           {tab === "series" && data.length > 0 && (
-            <button className="icon-btn" onClick={() => setOptions(true)} aria-label="Ordine e vista">
+            <button
+              className={`icon-btn${!manyShelves && shelf !== "all" ? " is-on" : ""}`}
+              onClick={() => setOptions(true)}
+              aria-label={manyShelves ? "Ordine e vista" : "Scaffale, ordine e vista"}
+            >
               <Icon name="sort" size={20} />
             </button>
           )}
         </div>
       )}
 
-      {tab === "series" && data.length > 0 && (
+      {tab === "series" && manyShelves && (
         <div className="library-filters">
-          <div className="shelf-chips" role="radiogroup" aria-label="Scaffale">
-            <button className="chip" role="radio" aria-checked={shelf === "all"} onClick={() => setShelf("all")}>
-              Tutte
-            </button>
-            {SHELVES.filter((s) => counts.get(s.id)).map((s) => (
-              <button key={s.id} className="chip" role="radio" aria-checked={shelf === s.id} onClick={() => setShelf(s.id)}>
-                {s.label} <span className="chip-count">{counts.get(s.id)}</span>
-              </button>
-            ))}
-          </div>
-          {data.length >= SEARCH_FROM && (
-            <label className="library-search">
-              <Icon name="search" size={16} />
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Cerca nella libreria"
-                aria-label="Cerca nella libreria"
-              />
-            </label>
-          )}
+          <label className="library-search">
+            <Icon name="search" size={16} />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Cerca nella libreria"
+              aria-label="Cerca nella libreria"
+            />
+          </label>
+          <ShelfMenu value={shelf} counts={counts} total={data.length} onChange={setShelf} />
         </div>
       )}
 
@@ -199,6 +195,23 @@ export function Library() {
           title="Libreria"
           onClose={() => setOptions(false)}
           groups={[
+            // Con poche serie lo scaffale si sceglie qui, senza una riga in più nella pagina
+            ...(manyShelves
+              ? []
+              : [
+                  {
+                    title: "Mostra",
+                    value: shelf,
+                    choices: [
+                      { id: "all", label: `Tutte · ${data.length}` },
+                      ...SHELVES.filter((s) => counts.get(s.id)).map((s) => ({
+                        id: s.id,
+                        label: `${s.label} · ${counts.get(s.id)}`,
+                      })),
+                    ],
+                    onPick: (id: string) => setShelf(id as Shelf | "all"),
+                  },
+                ]),
             {
               title: "Ordina per",
               value: sort,
