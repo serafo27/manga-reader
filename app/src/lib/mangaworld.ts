@@ -121,15 +121,24 @@ export async function search(keyword: string, page = 1, signal?: AbortSignal): P
   return searchArchive({ keyword }, page, signal);
 }
 
-/** L'archivio del sito, filtrato per testo e/o genere */
-export async function searchArchive(
-  filter: { keyword?: string; genre?: string },
-  page = 1,
-  signal?: AbortSignal,
-): Promise<SearchResult> {
+/** Filtri dell'archivio del sito: hanno gli stessi nomi dei parametri dell'indirizzo */
+export interface ArchiveFilter {
+  keyword?: string;
+  genre?: string;
+  type?: string;
+  status?: string;
+  sort?: string;
+  author?: string;
+}
+export const ARCHIVE_FILTERS = ["genre", "type", "status", "sort", "author"] as const;
+
+/** L'archivio del sito, filtrato per testo, genere, tipo, stato, autore e ordinato */
+export async function searchArchive(filter: ArchiveFilter, page = 1, signal?: AbortSignal): Promise<SearchResult> {
   const params = new URLSearchParams();
-  if (filter.keyword) params.set("keyword", filter.keyword);
-  if (filter.genre) params.set("genre", filter.genre);
+  for (const key of ["keyword", ...ARCHIVE_FILTERS] as const) {
+    const v = filter[key];
+    if (v) params.set(key, v);
+  }
   if (page > 1) params.set("page", String(page));
   const doc = await fetchDocument(`${MW_BASE}/archive?${params}`, signal);
   return parseSearch(doc, page);
@@ -152,6 +161,28 @@ export const GENRES: { slug: string; label: string }[] = [
 ];
 
 export const genreLabel = (slug: string) => GENRES.find((g) => g.slug === slug)?.label ?? slug;
+
+/** Scelte dei filtri, con i valori del sito ("" = nessun filtro) */
+export const TYPES = [
+  { id: "", label: "Tutti" },
+  { id: "manga", label: "Manga" },
+  { id: "manhwa", label: "Manhwa" },
+  { id: "manhua", label: "Manhua" },
+  { id: "oneshot", label: "Oneshot" },
+];
+export const STATUSES = [
+  { id: "", label: "Tutti" },
+  { id: "ongoing", label: "In corso" },
+  { id: "completed", label: "Finiti" },
+  { id: "paused", label: "In pausa" },
+];
+export const SORTS = [
+  { id: "", label: "Pertinenza" },
+  { id: "most_read", label: "Più letti" },
+  { id: "top_rated", label: "Più votati" },
+  { id: "newest", label: "Più recenti" },
+  { id: "a-z", label: "Titolo A–Z" },
+];
 
 // ---------- Più letti (classifiche della homepage) ----------
 

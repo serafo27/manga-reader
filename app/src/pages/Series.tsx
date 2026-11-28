@@ -303,6 +303,15 @@ export function SeriesPage() {
         {series.cover ? <img className="series-cover" src={series.cover} alt="" /> : <div className="series-cover" />}
         <div className="series-info">
           <h1 className="series-title">{series.title}</h1>
+          {series.author && (
+            <Link
+              className="series-author"
+              to={`/search?author=${encodeURIComponent(series.author)}`}
+              aria-label={`Altre serie di ${series.author}`}
+            >
+              di {series.author}
+            </Link>
+          )}
           <p className="series-meta">
             {[series.type, series.status, `${series.volumes.length} ${series.volumes.length === 1 ? "volume" : "volumi"}`]
               .filter(Boolean)

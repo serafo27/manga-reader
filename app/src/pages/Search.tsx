@@ -2,18 +2,49 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Icon } from "../components/Icon";
 import { SeriesCard } from "../components/SeriesCard";
+import { OptionsSheet } from "../components/OptionsSheet";
 import { TrendingSection } from "../components/Trending";
 import { addRecentSearch, clearRecentSearches, getRecentSearches } from "../lib/config";
 import { useAsync } from "../lib/hooks";
-import { genreLabel, parseSeriesLink, searchArchive, type SearchResult, type SeriesSummary } from "../lib/mangaworld";
+import {
+  ARCHIVE_FILTERS,
+  genreLabel,
+  parseSeriesLink,
+  searchArchive,
+  SORTS,
+  STATUSES,
+  TYPES,
+  type ArchiveFilter,
+  type SearchResult,
+  type SeriesSummary,
+} from "../lib/mangaworld";
+
+type FilterKey = (typeof ARCHIVE_FILTERS)[number];
+
+/** Come si chiama un filtro attivo nell'etichetta sopra i risultati */
+function filterLabel(key: FilterKey, value: string): string {
+  const pick = (list: { id: string; label: string }[]) => list.find((c) => c.id === value)?.label ?? value;
+  switch (key) {
+    case "genre":
+      return `Genere: ${genreLabel(value)}`;
+    case "type":
+      return `Tipo: ${pick(TYPES)}`;
+    case "status":
+      return `Stato: ${pick(STATUSES)}`;
+    case "sort":
+      return `Ordine: ${pick(SORTS)}`;
+    case "author":
+      return `Autore: ${value}`;
+  }
+}
 
 // Le risposte di MangaWorld per ogni testo cercato restano in memoria finché l'app è aperta
 const cache = new Map<string, Promise<SearchResult>>();
-function cachedSearch(q: string, page = 1, genre = ""): Promise<SearchResult> {
-  const key = `${q.toLowerCase()}|${genre}|${page}`;
+function cachedSearch(q: string, page = 1, filters: ArchiveFilter = {}): Promise<SearchResult> {
+  const key = JSON.stringify([q.toLowerCase(), filters, page]);
   let hit = cache.get(key);
   if (!hit) {
-    hit = searchArchive({ keyword: q, genre }, page);
+    hit = searchArchive({ keyword: q, ...filters }, page);
     hit.catch(() => cache.delete(key));
     cache.set(key, hit);
   }
@@ -41,11 +72,22 @@ export function SearchPage() {
   const [params, setParams] = useSearchParams();
   const q = params.get("q") ?? "";
   const page = Number(params.get("page") ?? "1");
-  // Un genere scelto dalla homepage: si cerca nell'archivio filtrato
-  const genre = params.get("genre") ?? "";
-  const browsing = !!(q || genre);
-  /** Parametri della pagina attuale, per il cambio pagina */
-  const current = (p: number) => ({ ...(q ? { q } : {}), ...(genre ? { genre } : {}), page: String(p) });
+  // Filtri dell'archivio (genere dalla homepage, autore dalla pagina della serie, tipo/stato/ordine dai Filtri)
+  const filters: ArchiveFilter = {};
+  for (const k of ARCHIVE_FILTERS) {
+    const v = params.get(k);
+    if (v) filters[k] = v;
+  }
+  const activeFilters = ARCHIVE_FILTERS.filter((k) => filters[k]);
+  const filtersKey = JSON.stringify(filters);
+  const browsing = !!(q || activeFilters.length);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  /** Parametri dell'indirizzo con testo e filtri attuali, cambiando solo quelli indicati ("" toglie) */
+  const withParams = (over: Record<string, string>) => {
+    const next: Record<string, string> = { ...(q ? { q } : {}), ...(filters as Record<string, string>), ...over };
+    return Object.fromEntries(Object.entries(next).filter(([, v]) => v));
+  };
+  const current = (p: number) => withParams({ page: String(p) });
 
   const [input, setInput] = useState(q);
   const [open, setOpen] = useState(false);
@@ -84,8 +126,9 @@ export function SearchPage() {
   }, [term]);
 
   const results = useAsync<SearchResult | null>(
-    () => (browsing ? cachedSearch(q, page, genre) : Promise.resolve(null)),
-    [q, page, genre],
+    () => (browsing ? cachedSearch(q, page, filters) : Promise.resolve(null)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [q, page, filtersKey],
   );
 
   const showSuggestions = open && term.length >= MIN_CHARS && term !== q;
@@ -105,7 +148,8 @@ export function SearchPage() {
       addRecentSearch(v);
       setRecent(getRecentSearches());
     }
-    setParams(v ? { q: v } : {});
+    // Una nuova ricerca tiene i filtri e riparte dalla prima pagina
+    setParams(withParams({ q: v, page: "" }));
   }
 
   function openSeries(s: SeriesSummary) {
@@ -229,15 +273,31 @@ export function SearchPage() {
         )}
       </form>
 
-      {genre && (
-        <div className="genre-filter">
-          <span>
-            Genere: <strong>{genreLabel(genre)}</strong>
+      <div className="search-filters">
+        <button className="chip filters-btn" onClick={() => setFiltersOpen(true)} aria-haspopup="dialog">
+          <Icon name="sort" size={14} />
+          Filtri
+        </button>
+        {activeFilters.map((k) => (
+          <span key={k} className="chip filter-chip">
+            {filterLabel(k, filters[k]!)}
+            <button onClick={() => setParams(withParams({ [k]: "", page: "" }))} aria-label={`Togli ${filterLabel(k, filters[k]!)}`}>
+              <Icon name="close" size={12} />
+            </button>
           </span>
-          <button className="icon-btn" onClick={() => setParams(q ? { q } : {})} aria-label="Togli il filtro per genere">
-            <Icon name="close" size={16} />
-          </button>
-        </div>
+        ))}
+      </div>
+
+      {filtersOpen && (
+        <OptionsSheet
+          title="Filtri"
+          onClose={() => setFiltersOpen(false)}
+          groups={[
+            { title: "Tipo", value: filters.type ?? "", choices: TYPES, onPick: (v) => setParams(withParams({ type: v, page: "" })) },
+            { title: "Stato", value: filters.status ?? "", choices: STATUSES, onPick: (v) => setParams(withParams({ status: v, page: "" })) },
+            { title: "Ordina per", value: filters.sort ?? "", choices: SORTS, onPick: (v) => setParams(withParams({ sort: v, page: "" })) },
+          ]}
+        />
       )}
 
       {!browsing && recent.length > 0 && (
