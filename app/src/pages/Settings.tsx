@@ -9,11 +9,13 @@ import {
   getChapterListMode,
   getConfig,
   getDefaultReadingPrefs,
+  getKeepAwake,
   getLibraryView,
   getRecentSearches,
   getResumeStyle,
   saveChapterListMode,
   saveDefaultReadingPrefs,
+  saveKeepAwake,
   saveLibraryView,
   saveResumeStyle,
   type LibraryView,
@@ -24,6 +26,7 @@ import { allDownloads } from "../lib/db";
 import { formatBytes } from "../lib/downloads";
 import { useAsync, useDb } from "../lib/hooks";
 import { checkProxy, fetchMe } from "../lib/proxy";
+import { wakeLockSupported } from "../lib/wakeLock";
 
 interface Choice<T extends string> {
   id: T;
@@ -59,6 +62,7 @@ export function Settings() {
 
   const [reading, setReading] = useState(getDefaultReadingPrefs);
   const [chapterList, setChapterList] = useState(getChapterListMode);
+  const [keepAwake, setKeepAwake] = useState(getKeepAwake);
   const [resume, setResume] = useState(getResumeStyle);
   const [view, setView] = useState(getLibraryView);
   const [recentCount, setRecentCount] = useState(() => getRecentSearches().length);
@@ -78,6 +82,7 @@ export function Settings() {
   function reloadPrefs() {
     setReading(getDefaultReadingPrefs());
     setChapterList(getChapterListMode());
+    setKeepAwake(getKeepAwake());
     setResume(getResumeStyle());
     setView(getLibraryView());
     setRecentCount(getRecentSearches().length);
@@ -146,6 +151,17 @@ export function Settings() {
             const next = chapterList === "split" ? "all" : "split";
             setChapterList(next);
             saveChapterListMode(next);
+          }}
+        />
+        <Row
+          icon="sun"
+          label="Schermo sempre acceso"
+          sub={wakeLockSupported() ? "Mentre leggi un capitolo" : "Non disponibile in questo browser"}
+          toggle={keepAwake && wakeLockSupported()}
+          disabled={!wakeLockSupported()}
+          onClick={() => {
+            setKeepAwake(!keepAwake);
+            saveKeepAwake(!keepAwake);
           }}
         />
       </Group>

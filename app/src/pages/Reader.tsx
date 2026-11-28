@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Icon } from "../components/Icon";
-import { getReadingPrefs, saveReadingPrefs, type ReadingPrefs } from "../lib/config";
+import { getKeepAwake, getReadingPrefs, saveReadingPrefs, type ReadingPrefs } from "../lib/config";
 import {
   addBookmark,
   bookmarkId,
@@ -17,6 +17,7 @@ import {
 import { pageSource } from "../lib/downloads";
 import { useAsync, useDb } from "../lib/hooks";
 import { allChapters, fetchChapterPages, fetchSeries, type Chapter, type Series } from "../lib/mangaworld";
+import { useWakeLock } from "../lib/wakeLock";
 import { useZoom } from "../lib/zoom";
 
 interface Loaded {
@@ -66,6 +67,8 @@ export function Reader() {
   const state = useAsync((signal) => load(id, slug, chapterId, askedPage, signal), [id, slug, chapterId, askedPage]);
 
   const [prefs, setPrefs] = useState(() => getReadingPrefs(id));
+  // Lo schermo resta acceso finché il lettore è aperto (si sceglie nelle Impostazioni)
+  useWakeLock(getKeepAwake());
   const [sheet, setSheet] = useState(false);
   const [chrome, setChrome] = useState(true);
   const [page, setPage] = useState(0);

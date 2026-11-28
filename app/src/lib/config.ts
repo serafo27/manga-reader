@@ -165,6 +165,27 @@ export function saveChapterListMode(mode: ChapterListMode): void {
   }
 }
 
+// ---------- Schermo acceso durante la lettura ----------
+
+const KEEP_AWAKE_KEY = "tankobon.keepAwake";
+
+/** Predefinito: acceso, così lo schermo non si spegne a metà pagina */
+export function getKeepAwake(): boolean {
+  try {
+    return localStorage.getItem(KEEP_AWAKE_KEY) !== "off";
+  } catch {
+    return true;
+  }
+}
+
+export function saveKeepAwake(on: boolean): void {
+  try {
+    localStorage.setItem(KEEP_AWAKE_KEY, on ? "on" : "off");
+  } catch {
+    // Senza spazio locale resta valida solo per questa sessione
+  }
+}
+
 // ---------- Ricerche recenti ----------
 
 const RECENT_KEY = "tankobon.recent";

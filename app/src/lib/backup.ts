@@ -22,6 +22,7 @@ const SETTING_KEYS = [
   "tankobon.resumeStyle",
   "tankobon.chapterList",
   "tankobon.recent",
+  "tankobon.keepAwake",
 ];
 
 export interface Backup {
