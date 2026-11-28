@@ -4,8 +4,8 @@ import { Icon } from "../components/Icon";
 import { clearConfig, getConfig, getResumeStyle, saveResumeStyle, type ResumeStyle } from "../lib/config";
 
 const RESUME_OPTIONS: { id: ResumeStyle; label: string; hint: string }[] = [
-  { id: "featured", label: "In evidenza", hint: "L'ultima serie in grande con Continua, le due prima in piccolo." },
   { id: "carousel", label: "Carosello", hint: "Le ultime tre serie in schede affiancate, da scorrere." },
+  { id: "featured", label: "In evidenza", hint: "L'ultima serie in grande con Continua, le due prima in piccolo." },
 ];
 
 export function Settings() {

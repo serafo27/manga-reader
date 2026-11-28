@@ -111,16 +111,16 @@ export function saveLibraryView(view: LibraryView): void {
 
 // ---------- Sezione "Riprendi" ----------
 
-/** featured: l'ultima in evidenza e le due prima in piccolo; carousel: tre schede da scorrere */
+/** carousel (predefinito): tre schede da scorrere; featured: l'ultima in evidenza e le due prima in piccolo */
 export type ResumeStyle = "featured" | "carousel";
 
 const RESUME_KEY = "tankobon.resumeStyle";
 
 export function getResumeStyle(): ResumeStyle {
   try {
-    return localStorage.getItem(RESUME_KEY) === "carousel" ? "carousel" : "featured";
+    return localStorage.getItem(RESUME_KEY) === "featured" ? "featured" : "carousel";
   } catch {
-    return "featured";
+    return "carousel";
   }
 }
 
