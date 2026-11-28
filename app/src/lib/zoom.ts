@@ -12,6 +12,10 @@ const DOUBLE_TAP_ZOOM = 2.5;
 /** Tempo massimo tra due tocchi e distanza massima tra i due punti per un doppio tocco */
 const DOUBLE_TAP_MS = 280;
 const DOUBLE_TAP_PX = 40;
+/** Durata dell'animazione del doppio tocco */
+const ANIMATION_MS = 260;
+
+const easeOutCubic = (t: number) => 1 - (1 - t) ** 3;
 
 const clamp = (v: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, v));
 
@@ -56,7 +60,40 @@ export function useZoom(ref: RefObject<HTMLElement | null>, { onZoom }: Options 
     [ref],
   );
 
-  const reset = useCallback(() => apply(1), [apply]);
+  // Animazione in corso (doppio tocco): si ferma appena l'utente tocca o pizzica
+  const animation = useRef(0);
+  const stopAnimation = useCallback(() => {
+    cancelAnimationFrame(animation.current);
+    animation.current = 0;
+  }, []);
+
+  /** Porta lo zoom a `target` in modo graduale, tenendo fermo il punto toccato */
+  const animateTo = useCallback(
+    (target: number, at: { x: number; y: number; cx: number; cy: number }) => {
+      stopAnimation();
+      const from = zoom.current;
+      const to = clamp(target);
+      if (from === to) return;
+      if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+        apply(to, at);
+        return;
+      }
+      const start = performance.now();
+      const step = (now: number) => {
+        const t = Math.min(1, (now - start) / ANIMATION_MS);
+        apply(from + (to - from) * easeOutCubic(t), at);
+        animation.current = t < 1 ? requestAnimationFrame(step) : 0;
+      };
+      animation.current = requestAnimationFrame(step);
+    },
+    [apply, stopAnimation],
+  );
+  useEffect(() => stopAnimation, [stopAnimation]);
+
+  const reset = useCallback(() => {
+    stopAnimation();
+    apply(1);
+  }, [apply, stopAnimation]);
 
   useEffect(() => {
     const el = ref.current;
@@ -67,6 +104,7 @@ export function useZoom(ref: RefObject<HTMLElement | null>, { onZoom }: Options 
     const mid = (t: TouchList) => ({ x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2 });
 
     const onStart = (e: TouchEvent) => {
+      stopAnimation();
       if (e.touches.length !== 2) return;
       const m = mid(e.touches);
       const a = anchorAt(m.x, m.y);
@@ -90,6 +128,7 @@ export function useZoom(ref: RefObject<HTMLElement | null>, { onZoom }: Options 
     const onWheel = (e: WheelEvent) => {
       if (!e.ctrlKey) return;
       e.preventDefault();
+      stopAnimation();
       apply(zoom.current * Math.exp(-e.deltaY / 200), anchorAt(e.clientX, e.clientY));
       if (zoom.current < 1.05) apply(1);
     };
@@ -112,7 +151,7 @@ export function useZoom(ref: RefObject<HTMLElement | null>, { onZoom }: Options 
       el.removeEventListener("gesturestart", stopGesture);
       el.removeEventListener("gesturechange", stopGesture);
     };
-  }, [ref, apply, anchorAt]);
+  }, [ref, apply, anchorAt, stopAnimation]);
 
   /** Vero se un pinch è finito da poco: il tocco va ignorato */
   const justPinched = useCallback(() => Date.now() - pinchedAt.current < 350, []);
@@ -134,7 +173,7 @@ export function useZoom(ref: RefObject<HTMLElement | null>, { onZoom }: Options 
       ) {
         clearTimeout(prev.timer);
         pendingTap.current = null;
-        apply(zoom.current > 1 ? 1 : DOUBLE_TAP_ZOOM, anchorAt(e.clientX, e.clientY));
+        animateTo(zoom.current > 1 ? 1 : DOUBLE_TAP_ZOOM, anchorAt(e.clientX, e.clientY));
         return;
       }
       // Due tocchi rapidi ma lontani sono due tocchi singoli: il primo parte subito, non si perde
@@ -153,7 +192,7 @@ export function useZoom(ref: RefObject<HTMLElement | null>, { onZoom }: Options 
         }, DOUBLE_TAP_MS),
       };
     },
-    [apply, anchorAt],
+    [animateTo, anchorAt],
   );
 
   return { zoom, reset, justPinched, tap };
