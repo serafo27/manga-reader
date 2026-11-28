@@ -99,6 +99,8 @@ export function onDbChange(l: Listener): () => void {
 function changed() {
   listeners.forEach((l) => l());
 }
+/** Per chi scrive nel database da fuori (es. l'importazione di un backup) */
+export const notifyDbChange = changed;
 
 // ---------- Serie ----------
 
