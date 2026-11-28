@@ -17,6 +17,7 @@ import {
 } from "../lib/db";
 import { getChapterListMode } from "../lib/config";
 import { cancel, enqueue } from "../lib/downloads";
+import { shareSeries } from "../lib/share";
 import { useAsync, useDb, useQueue } from "../lib/hooks";
 import { allChapters, fetchSeries, type Chapter, type Series, type Volume } from "../lib/mangaworld";
 
@@ -54,6 +55,13 @@ export function SeriesPage() {
   const [readOpen, setReadOpen] = useState(false);
   // Conferma prima di scaricare i prossimi capitoli
   const [confirmDownload, setConfirmDownload] = useState(false);
+  // Messaggio breve in basso (es. "Link copiato")
+  const [flash, setFlash] = useState<string>();
+  useEffect(() => {
+    if (!flash) return;
+    const t = setTimeout(() => setFlash(undefined), 2000);
+    return () => clearTimeout(t);
+  }, [flash]);
   // Multiselezione: null = modalità normale
   const [selected, setSelected] = useState<Set<string> | null>(null);
   const anchor = useRef<string | undefined>(undefined);
@@ -242,6 +250,19 @@ export function SeriesPage() {
     <div className="page">
       <BackBar>
         <button
+          className="icon-btn"
+          aria-label={`Condividi ${series.title}`}
+          onClick={async () => {
+            try {
+              if ((await shareSeries(series)) === "copied") setFlash("Link copiato: incollalo dove vuoi");
+            } catch {
+              setFlash("Non riesco a condividere da qui");
+            }
+          }}
+        >
+          <Icon name="share" size={22} />
+        </button>
+        <button
           className={`icon-btn${inLibrary ? " is-on" : ""}`}
           aria-pressed={inLibrary}
           aria-label={inLibrary ? "Togli dalla libreria" : "Aggiungi alla libreria"}
@@ -410,6 +431,12 @@ export function SeriesPage() {
           onClose={() => setSelected(null)}
           onAction={applyToSelection}
         />
+      )}
+
+      {flash && !undo && !selected && (
+        <div className="toast toast-flash" role="status">
+          {flash}
+        </div>
       )}
 
       {undo && !selected && (

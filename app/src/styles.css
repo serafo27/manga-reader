@@ -2073,3 +2073,8 @@ button.settings-row:active {
   padding-left: 18px;
   color: var(--text);
 }
+
+/* Messaggio breve sopra la barra di navigazione (pagina della serie) */
+.toast-flash {
+  z-index: 35;
+}
