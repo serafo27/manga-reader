@@ -26,6 +26,8 @@ const SETTING_KEYS = [
   "tankobon.readerLight",
   "tankobon.spread",
   "tankobon.librarySort",
+  "tankobon.downloadAhead",
+  "tankobon.autoDeleteRead",
 ];
 
 export interface Backup {

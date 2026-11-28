@@ -229,6 +229,47 @@ export function saveSpread(on: boolean): void {
   }
 }
 
+// ---------- Download automatici ----------
+
+const AHEAD_KEY = "tankobon.downloadAhead";
+const AUTO_DELETE_KEY = "tankobon.autoDeleteRead";
+export const AHEAD_OPTIONS = [0, 3, 5, 10] as const;
+
+/** Quanti capitoli successivi tenere scaricati mentre si legge (0 = spento, predefinito) */
+export function getDownloadAhead(): number {
+  try {
+    const n = Number(localStorage.getItem(AHEAD_KEY));
+    return (AHEAD_OPTIONS as readonly number[]).includes(n) ? n : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function saveDownloadAhead(n: number): void {
+  try {
+    localStorage.setItem(AHEAD_KEY, String(n));
+  } catch {
+    // Senza spazio locale resta valida solo per questa sessione
+  }
+}
+
+/** Elimina la copia offline di un capitolo appena finito (spento di default) */
+export function getAutoDeleteRead(): boolean {
+  try {
+    return localStorage.getItem(AUTO_DELETE_KEY) === "on";
+  } catch {
+    return false;
+  }
+}
+
+export function saveAutoDeleteRead(on: boolean): void {
+  try {
+    localStorage.setItem(AUTO_DELETE_KEY, on ? "on" : "off");
+  } catch {
+    // Senza spazio locale resta valida solo per questa sessione
+  }
+}
+
 // ---------- Schermo acceso durante la lettura ----------
 
 const KEEP_AWAKE_KEY = "tankobon.keepAwake";

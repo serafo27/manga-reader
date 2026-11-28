@@ -10,6 +10,9 @@ import {
   getConfig,
   getDefaultReadingPrefs,
   getKeepAwake,
+  getAutoDeleteRead,
+  getDownloadAhead,
+  AHEAD_OPTIONS,
   getReaderLight,
   getSpread,
   getLibraryView,
@@ -18,6 +21,8 @@ import {
   saveChapterListMode,
   saveDefaultReadingPrefs,
   saveKeepAwake,
+  saveAutoDeleteRead,
+  saveDownloadAhead,
   saveReaderLight,
   saveSpread,
   saveLibraryView,
@@ -64,7 +69,13 @@ const VIEWS: Choice<LibraryView>[] = [
 
 const labelOf = <T extends string>(list: Choice<T>[], id: T) => list.find((c) => c.id === id)?.label ?? "";
 
-type Sheet = "mode" | "direction" | "light" | "resume" | "view" | null;
+type Sheet = "mode" | "direction" | "light" | "ahead" | "resume" | "view" | null;
+
+const AHEAD: Choice<string>[] = AHEAD_OPTIONS.map((n) => ({
+  id: String(n),
+  label: n ? `${n} capitoli` : "Spento",
+  hint: n ? `I ${n} capitoli non letti dopo quello che stai leggendo` : undefined,
+}));
 
 export function Settings() {
   const navigate = useNavigate();
@@ -74,6 +85,8 @@ export function Settings() {
   const [chapterList, setChapterList] = useState(getChapterListMode);
   const [keepAwake, setKeepAwake] = useState(getKeepAwake);
   const [light, setLight] = useState(getReaderLight);
+  const [ahead, setAhead] = useState(getDownloadAhead);
+  const [autoDelete, setAutoDelete] = useState(getAutoDeleteRead);
   const [spread, setSpread] = useState(getSpread);
   const [resume, setResume] = useState(getResumeStyle);
   const [view, setView] = useState(getLibraryView);
@@ -96,6 +109,8 @@ export function Settings() {
     setChapterList(getChapterListMode());
     setKeepAwake(getKeepAwake());
     setLight(getReaderLight());
+    setAhead(getDownloadAhead());
+    setAutoDelete(getAutoDeleteRead());
     setSpread(getSpread());
     setResume(getResumeStyle());
     setView(getLibraryView());
@@ -196,6 +211,36 @@ export function Settings() {
         <Row icon="gridLarge" label="Visualizzazione" value={labelOf(VIEWS, view)} onClick={() => setSheet("view")} />
       </Group>
 
+      <Group
+        title="Download"
+        note="Valgono per le serie in libreria. Ogni pagina scaricata usa una richiesta al proxy."
+      >
+        <Row
+          icon="download"
+          label="Tieni pronti i prossimi"
+          sub="Li scarica mentre leggi, per averli anche offline"
+          value={ahead ? `${ahead} capitoli` : "Spento"}
+          onClick={() => setSheet("ahead")}
+        />
+        <Row
+          icon="trash"
+          label="Elimina dopo la lettura"
+          sub="Toglie la copia offline di un capitolo finito"
+          toggle={autoDelete}
+          onClick={() => {
+            setAutoDelete(!autoDelete);
+            saveAutoDeleteRead(!autoDelete);
+          }}
+        />
+        <Row
+          icon="disk"
+          label="Capitoli scaricati"
+          sub={downloads?.length ? `${downloads.length} ${downloads.length === 1 ? "capitolo" : "capitoli"}` : undefined}
+          value={!downloads ? "" : downloads.length ? formatBytes(downloadedBytes) : "Nessuno"}
+          onClick={() => navigate("/downloads")}
+        />
+      </Group>
+
       <Group title="Dati" note="Il backup non contiene il token del proxy né i capitoli scaricati.">
         <Row icon="upload" label="Esporta backup" sub="Libreria, progressi, segnalibri e preferenze" onClick={onExport} disabled={busy} />
         <Row
@@ -204,13 +249,6 @@ export function Settings() {
           sub="Si aggiunge a quello che hai già"
           onClick={() => fileRef.current?.click()}
           disabled={busy}
-        />
-        <Row
-          icon="disk"
-          label="Capitoli scaricati"
-          sub={downloads?.length ? `${downloads.length} ${downloads.length === 1 ? "capitolo" : "capitoli"}` : undefined}
-          value={!downloads ? "" : downloads.length ? formatBytes(downloadedBytes) : "Nessuno"}
-          onClick={() => navigate("/downloads")}
         />
         <Row
           icon="trash"
@@ -299,6 +337,18 @@ export function Settings() {
             const next = { ...reading, rtl: d === "rtl" };
             setReading(next);
             saveDefaultReadingPrefs(next);
+          }}
+          onClose={() => setSheet(null)}
+        />
+      )}
+      {sheet === "ahead" && (
+        <ChoiceSheet
+          title="Tieni pronti i prossimi"
+          choices={AHEAD}
+          value={String(ahead)}
+          onPick={(v) => {
+            setAhead(Number(v));
+            saveDownloadAhead(Number(v));
           }}
           onClose={() => setSheet(null)}
         />

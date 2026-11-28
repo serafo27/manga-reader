@@ -27,6 +27,7 @@ import {
 import { pageSource } from "../lib/downloads";
 import { useAsync, useDb, useMediaQuery } from "../lib/hooks";
 import { allChapters, fetchChapterPages, fetchSeries, type Chapter, type Series } from "../lib/mangaworld";
+import { cleanupFinished, keepAhead } from "../lib/autoDownload";
 import { useWakeLock } from "../lib/wakeLock";
 import { useZoom } from "../lib/zoom";
 
@@ -135,6 +136,12 @@ export function Reader() {
     };
   }, [data?.series, chapterId]);
 
+  // Tiene pronti i prossimi capitoli scaricati, se richiesto nelle Impostazioni
+  const loadedSeries = data?.series;
+  useEffect(() => {
+    if (loadedSeries) keepAhead(loadedSeries, chapterId).catch(() => {});
+  }, [loadedSeries, chapterId]);
+
   // Verso la fine del capitolo si prepara il successivo, così il passaggio è immediato
   const nearEnd = sources.length > 0 && page >= sources.length - 3;
   useEffect(() => {
@@ -163,6 +170,15 @@ export function Reader() {
       flush();
     };
   }, [flush]);
+
+  // Lasciando un capitolo finito, la sua copia offline si può eliminare (vedi Impostazioni)
+  useEffect(
+    () => () => {
+      const { page: p, total } = latest.current;
+      void cleanupFinished(chapterId, total > 0 && p >= total - 1);
+    },
+    [chapterId],
+  );
 
   const goChapter = useCallback(
     (target?: { id: string }) => {
