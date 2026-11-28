@@ -269,6 +269,14 @@ export function SeriesPage() {
               {series.genres.slice(0, 3).join(", ")}
             </p>
           )}
+          <div className="series-progress" aria-label={`Letti ${readCount} capitoli su ${chapters.length}`}>
+            <span className="bar" aria-hidden="true">
+              <i style={{ width: `${chapters.length ? (readCount / chapters.length) * 100 : 0}%` }} />
+            </span>
+            <span aria-hidden="true">
+              {readCount}/{chapters.length}
+            </span>
+          </div>
           {series.plot && (
             <>
               <p className={`series-plot${plotOpen ? " is-open" : ""}`}>{series.plot}</p>
@@ -291,7 +299,6 @@ export function SeriesPage() {
               {[
                 resume && resumePage > 0 ? `pag. ${resumePage + 1}` : null,
                 startVolume && startVolume.name !== "Capitoli" ? startVolume.name.replace("Volume", "Vol.") : null,
-                `${readCount}/${chapters.length}`,
               ]
                 .filter(Boolean)
                 .join(" · ")}
