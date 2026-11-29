@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Icon } from "../components/Icon";
+import { Sheet as BottomSheet } from "../components/Sheet";
 import { Group, Row } from "../components/SettingsRows";
 import { downloadBackup, importBackup, parseBackup } from "../lib/backup";
 import {
@@ -401,40 +402,29 @@ function ChoiceSheet<T extends string>(p: {
   onPick: (id: T) => void;
   onClose: () => void;
 }) {
-  const { onClose } = p;
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
   return (
-    <>
-      <button className="sheet-backdrop" aria-label="Chiudi" onClick={onClose} />
-      <section className="sheet" role="dialog" aria-modal="true" aria-label={p.title}>
-        <div className="sheet-grip" aria-hidden="true" />
-        <h2 className="sheet-title">{p.title}</h2>
-        <div className="choice-list" role="radiogroup" aria-label={p.title}>
-          {p.choices.map((c) => (
-            <button
-              key={c.id}
-              className="choice"
-              role="radio"
-              aria-checked={c.id === p.value}
-              onClick={() => {
-                p.onPick(c.id);
-                onClose();
-              }}
-            >
-              <span className="settings-text">
-                <span className="settings-label">{c.label}</span>
-                {c.hint && <span className="settings-sub">{c.hint}</span>}
-              </span>
-              {c.id === p.value && <Icon name="check" size={20} />}
-            </button>
-          ))}
-        </div>
-      </section>
-    </>
+    <BottomSheet label={p.title} onClose={p.onClose}>
+      <h2 className="sheet-title">{p.title}</h2>
+      <div className="choice-list" role="radiogroup" aria-label={p.title}>
+        {p.choices.map((c) => (
+          <button
+            key={c.id}
+            className="choice"
+            role="radio"
+            aria-checked={c.id === p.value}
+            onClick={() => {
+              p.onPick(c.id);
+              p.onClose();
+            }}
+          >
+            <span className="settings-text">
+              <span className="settings-label">{c.label}</span>
+              {c.hint && <span className="settings-sub">{c.hint}</span>}
+            </span>
+            {c.id === p.value && <Icon name="check" size={20} />}
+          </button>
+        ))}
+      </div>
+    </BottomSheet>
   );
 }

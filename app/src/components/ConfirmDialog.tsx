@@ -1,5 +1,6 @@
 // Finestra di conferma al centro dello schermo, con lo stesso aspetto di quella del lettore
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useScrollLock } from "../lib/scrollLock";
 
 export function ConfirmDialog(p: {
   title: string;
@@ -11,6 +12,7 @@ export function ConfirmDialog(p: {
   const id = useId();
   const confirmRef = useRef<HTMLButtonElement>(null);
   const { onCancel } = p;
+  useScrollLock();
 
   useEffect(() => {
     confirmRef.current?.focus();

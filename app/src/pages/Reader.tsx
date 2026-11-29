@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Icon } from "../components/Icon";
+import { Sheet } from "../components/Sheet";
+import { useScrollLock } from "../lib/scrollLock";
 import {
   getKeepAwake,
   getReaderLight,
@@ -382,6 +384,7 @@ function EdgeDialog({
 }) {
   const goRef = useRef<HTMLButtonElement>(null);
 
+  useScrollLock();
   useEffect(() => {
     goRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
@@ -458,105 +461,95 @@ function ModeSheet({
   const set = (p: Partial<ReadingPrefs>) => onChange({ ...prefs, ...p }, prefs.perSeries);
   const paged = prefs.readerMode === "paged";
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
   return (
-    <>
-      <button className="sheet-backdrop" aria-label="Chiudi" onClick={onClose} />
-      <section className="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
-        <div className="sheet-grip" aria-hidden="true" />
-        <h2 className="sheet-title" id="sheet-title">
-          Opzioni di lettura
-        </h2>
+    <Sheet labelledBy="sheet-title" onClose={onClose}>
+      <h2 className="sheet-title" id="sheet-title">
+        Opzioni di lettura
+      </h2>
 
-        <div className="mode-options" role="radiogroup" aria-label="Modalità di lettura">
-          <button className="mode-option" role="radio" aria-checked={!paged} onClick={() => set({ readerMode: "vertical" })}>
-            <svg aria-hidden="true" width="36" height="36" viewBox="0 0 40 40" fill="none" stroke="currentColor" strokeWidth="1.6">
-              <rect x="12" y="2" width="16" height="11" rx="1.5" />
-              <rect x="12" y="15" width="16" height="11" rx="1.5" />
-              <rect x="12" y="28" width="16" height="10" rx="1.5" />
-            </svg>
-            <strong>Scorrimento continuo</strong>
-            <span>Le pagine scorrono una sotto l'altra</span>
-          </button>
-          <button className="mode-option" role="radio" aria-checked={paged} onClick={() => set({ readerMode: "paged" })}>
-            <svg aria-hidden="true" width="36" height="36" viewBox="0 0 40 40" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
-              <rect x="10" y="6" width="20" height="28" rx="1.5" />
-              <path d="M5 20H2M38 20h-3M4 17l-2 3 2 3M36 17l2 3-2 3" />
-            </svg>
-            <strong>A pagine</strong>
-            <span>Una pagina alla volta, con tocco o swipe</span>
-          </button>
-        </div>
-
-        {paged && (
-          <>
-            <div>
-              <span className="sheet-label">Verso di lettura</span>
-              <div className="direction" role="radiogroup" aria-label="Verso di lettura">
-                <button role="radio" aria-checked={prefs.rtl} onClick={() => set({ rtl: true })}>
-                  Da destra a sinistra
-                </button>
-                <button role="radio" aria-checked={!prefs.rtl} onClick={() => set({ rtl: false })}>
-                  Da sinistra a destra
-                </button>
-              </div>
-            </div>
-            <div className="hint">
-              <Icon name="hand" size={22} />
-              <span>
-                {prefs.rtl
-                  ? "Tocca il lato sinistro o fai swipe verso destra per andare avanti."
-                  : "Tocca il lato destro o fai swipe verso sinistra per andare avanti."}{" "}
-                Tocca al centro per i comandi.
-              </span>
-            </div>
-            <label className="check">
-              Due pagine affiancate con lo schermo in orizzontale
-              <input type="checkbox" checked={spread} onChange={(e) => onSpread(e.target.checked)} />
-            </label>
-          </>
-        )}
-
-        {seriesTitle && (
-          <label className="check">
-            Modalità e verso solo per {seriesTitle}
-            <input
-              type="checkbox"
-              checked={prefs.perSeries}
-              onChange={(e) => onChange({ readerMode: prefs.readerMode, rtl: prefs.rtl }, e.target.checked)}
-            />
-          </label>
-        )}
-
-        <div>
-          <span className="sheet-label">Luce delle pagine</span>
-          <div className="direction" role="radiogroup" aria-label="Luce delle pagine">
-            {LIGHTS.map((l) => (
-              <button key={l.id} role="radio" aria-checked={light === l.id} onClick={() => onLight(l.id)}>
-                {l.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {wakeLockSupported() && (
-          <label className="check">
-            Schermo sempre acceso mentre leggi
-            <input type="checkbox" checked={keepAwake} onChange={(e) => onKeepAwake(e.target.checked)} />
-          </label>
-        )}
-
-
-        <button className="btn btn-primary" onClick={onClose}>
-          Fatto
+      <div className="mode-options" role="radiogroup" aria-label="Modalità di lettura">
+        <button className="mode-option" role="radio" aria-checked={!paged} onClick={() => set({ readerMode: "vertical" })}>
+          <svg aria-hidden="true" width="36" height="36" viewBox="0 0 40 40" fill="none" stroke="currentColor" strokeWidth="1.6">
+            <rect x="12" y="2" width="16" height="11" rx="1.5" />
+            <rect x="12" y="15" width="16" height="11" rx="1.5" />
+            <rect x="12" y="28" width="16" height="10" rx="1.5" />
+          </svg>
+          <strong>Scorrimento continuo</strong>
+          <span>Le pagine scorrono una sotto l'altra</span>
         </button>
-      </section>
-    </>
+        <button className="mode-option" role="radio" aria-checked={paged} onClick={() => set({ readerMode: "paged" })}>
+          <svg aria-hidden="true" width="36" height="36" viewBox="0 0 40 40" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+            <rect x="10" y="6" width="20" height="28" rx="1.5" />
+            <path d="M5 20H2M38 20h-3M4 17l-2 3 2 3M36 17l2 3-2 3" />
+          </svg>
+          <strong>A pagine</strong>
+          <span>Una pagina alla volta, con tocco o swipe</span>
+        </button>
+      </div>
+
+      {paged && (
+        <>
+          <div>
+            <span className="sheet-label">Verso di lettura</span>
+            <div className="direction" role="radiogroup" aria-label="Verso di lettura">
+              <button role="radio" aria-checked={prefs.rtl} onClick={() => set({ rtl: true })}>
+                Da destra a sinistra
+              </button>
+              <button role="radio" aria-checked={!prefs.rtl} onClick={() => set({ rtl: false })}>
+                Da sinistra a destra
+              </button>
+            </div>
+          </div>
+          <div className="hint">
+            <Icon name="hand" size={22} />
+            <span>
+              {prefs.rtl
+                ? "Tocca il lato sinistro o fai swipe verso destra per andare avanti."
+                : "Tocca il lato destro o fai swipe verso sinistra per andare avanti."}{" "}
+              Tocca al centro per i comandi.
+            </span>
+          </div>
+          <label className="check">
+            Due pagine affiancate con lo schermo in orizzontale
+            <input type="checkbox" checked={spread} onChange={(e) => onSpread(e.target.checked)} />
+          </label>
+        </>
+      )}
+
+      {seriesTitle && (
+        <label className="check">
+          Modalità e verso solo per {seriesTitle}
+          <input
+            type="checkbox"
+            checked={prefs.perSeries}
+            onChange={(e) => onChange({ readerMode: prefs.readerMode, rtl: prefs.rtl }, e.target.checked)}
+          />
+        </label>
+      )}
+
+      <div>
+        <span className="sheet-label">Luce delle pagine</span>
+        <div className="direction" role="radiogroup" aria-label="Luce delle pagine">
+          {LIGHTS.map((l) => (
+            <button key={l.id} role="radio" aria-checked={light === l.id} onClick={() => onLight(l.id)}>
+              {l.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {wakeLockSupported() && (
+        <label className="check">
+          Schermo sempre acceso mentre leggi
+          <input type="checkbox" checked={keepAwake} onChange={(e) => onKeepAwake(e.target.checked)} />
+        </label>
+      )}
+
+
+      <button className="btn btn-primary" onClick={onClose}>
+        Fatto
+      </button>
+    </Sheet>
   );
 }
 

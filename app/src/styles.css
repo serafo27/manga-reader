@@ -1220,9 +1220,6 @@ a {
 .reader .icon-btn.is-on {
   color: var(--accent);
 }
-.mode-btn {
-  background: var(--surface-2);
-}
 .reader-progress {
   display: flex;
   align-items: center;
@@ -1374,6 +1371,14 @@ a {
   z-index: 40;
   background: rgb(0 0 0 / 0.5);
   border: 0;
+  /* Toccare lo sfondo non fa scorrere la pagina sotto */
+  touch-action: none;
+}
+/* Con un pannello o una finestra aperti la pagina sotto resta ferma */
+html.scroll-locked,
+html.scroll-locked body {
+  overflow: hidden;
+  overscroll-behavior: none;
 }
 .sheet {
   position: fixed;
@@ -1395,12 +1400,24 @@ a {
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+/* Linguetta in cima: area alta e larga da prendere col dito, resta visibile se il pannello scorre */
+.sheet-grip-area {
+  position: sticky;
+  top: -8px;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  margin: -8px calc(-1 * var(--pad)) -6px;
+  padding: 10px 0 12px;
+  background: var(--bg);
+  touch-action: none;
+  cursor: grab;
+}
 .sheet-grip {
-  justify-self: center;
-  width: 36px;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--line);
+  width: 40px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--faint);
 }
 .sheet-title {
   margin: 0;
