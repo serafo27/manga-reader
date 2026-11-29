@@ -6,7 +6,6 @@ import { Welcome } from "../components/Welcome";
 import { Resume, type ResumeItem } from "../components/Resume";
 import { History } from "../components/History";
 import { OptionsSheet } from "../components/OptionsSheet";
-import { ShelfMenu } from "../components/ShelfMenu";
 import { getLibrarySort, getLibraryView, getResumeStyle, saveLibrarySort, saveLibraryView, type LibraryView } from "../lib/config";
 import { matchesQuery, SHELVES, shelfOf, SORTS, sortSeries, type LibrarySort, type Shelf } from "../lib/shelves";
 import { allBookmarks, allProgress, librarySeries, type ProgressRecord, type SeriesRecord } from "../lib/db";
@@ -45,6 +44,11 @@ export function Library() {
   const [shelf, setShelf] = useState<Shelf | "all">("all");
   const [sort, setSort] = useState<LibrarySort>(getLibrarySort);
   const [query, setQuery] = useState("");
+  const [searching, setSearching] = useState(false);
+  const closeSearch = () => {
+    setSearching(false);
+    setQuery("");
+  };
   const [options, setOptions] = useState(false);
   const [view, setView] = useState<LibraryView>(getLibraryView);
   const chooseView = (v: LibraryView) => {
@@ -79,8 +83,9 @@ export function Library() {
   const withShelf = data.map((s) => ({ ...s, shelf: shelfOf(s, s.progress) }));
   const counts = new Map<Shelf, number>();
   for (const s of withShelf) counts.set(s.shelf, (counts.get(s.shelf) ?? 0) + 1);
-  // Da SEARCH_FROM serie in su: ricerca e scaffale in una riga sotto le schede; prima, scaffale nel pannello
+  // Da SEARCH_FROM serie in su compare la lente; scaffale, ordine e vista stanno sempre nel pannello
   const manyShelves = data.length >= SEARCH_FROM;
+  const shelfInfo = shelf === "all" ? undefined : SHELVES.find((s) => s.id === shelf);
   const visible = sortSeries(
     withShelf.filter((s) => (shelf === "all" || s.shelf === shelf) && matchesQuery(s, query)),
     sort,
@@ -122,44 +127,62 @@ export function Library() {
       {showWelcome && <Welcome libraryIds={libraryIds} />}
 
       {(data.length > 0 || (bookmarks?.length ?? 0) > 0) && (
-        <div className="list-head" style={{ marginTop: showWelcome ? 24 : 0, marginBottom: 10 }}>
-          <div className="segmented" role="tablist" aria-label="Libreria">
-            <button role="tab" aria-selected={tab === "series"} onClick={() => setTab("series")}>
-              Serie{data.length ? ` (${data.length})` : ""}
-            </button>
-            <button role="tab" aria-selected={tab === "bookmarks"} onClick={() => setTab("bookmarks")}>
-              Segnalibri
-            </button>
-            <button role="tab" aria-selected={tab === "history"} onClick={() => setTab("history")}>
-              Cronologia
-            </button>
-          </div>
-          {tab === "series" && data.length > 0 && (
-            <button
-              className={`icon-btn${!manyShelves && shelf !== "all" ? " is-on" : ""}`}
-              onClick={() => setOptions(true)}
-              aria-label={manyShelves ? "Ordine e vista" : "Scaffale, ordine e vista"}
-            >
-              <Icon name="sort" size={20} />
-            </button>
+        <div className="library-row" style={showWelcome ? { marginTop: 24 } : undefined}>
+          {searching && tab === "series" ? (
+            <>
+              <label className="library-search">
+                <Icon name="search" size={16} />
+                <input
+                  type="search"
+                  autoFocus
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => e.key === "Escape" && closeSearch()}
+                  placeholder={`Cerca in ${data.length} serie`}
+                  aria-label="Cerca nella libreria"
+                />
+              </label>
+              <button className="library-cancel" onClick={closeSearch}>
+                Annulla
+              </button>
+            </>
+          ) : (
+            <>
+              <div className="segmented" role="tablist" aria-label="Libreria">
+                <button role="tab" aria-selected={tab === "series"} onClick={() => setTab("series")}>
+                  Serie{data.length ? ` (${data.length})` : ""}
+                </button>
+                <button role="tab" aria-selected={tab === "bookmarks"} onClick={() => setTab("bookmarks")}>
+                  Segnalibri
+                </button>
+                <button role="tab" aria-selected={tab === "history"} onClick={() => setTab("history")}>
+                  Cronologia
+                </button>
+              </div>
+              {tab === "series" && manyShelves && (
+                <button className="icon-btn" onClick={() => setSearching(true)} aria-label="Cerca nella libreria">
+                  <Icon name="search" size={20} />
+                </button>
+              )}
+              {tab === "series" && data.length > 0 && (
+                <button
+                  className={`icon-btn filter-btn${shelf !== "all" ? " is-on" : ""}`}
+                  onClick={() => setOptions(true)}
+                  aria-label="Scaffale, ordine e vista"
+                >
+                  <Icon name="filter" size={20} />
+                </button>
+              )}
+            </>
           )}
         </div>
       )}
 
-      {tab === "series" && manyShelves && (
-        <div className="library-filters">
-          <label className="library-search">
-            <Icon name="search" size={16} />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Cerca nella libreria"
-              aria-label="Cerca nella libreria"
-            />
-          </label>
-          <ShelfMenu value={shelf} counts={counts} total={data.length} onChange={setShelf} />
-        </div>
+      {tab === "series" && shelfInfo && (
+        <button className="filter-chip" onClick={() => setShelf("all")} aria-label={`Togli il filtro ${shelfInfo.label}`}>
+          {shelfInfo.label} · {counts.get(shelfInfo.id) ?? 0}
+          <Icon name="close" size={14} />
+        </button>
       )}
 
       {tab === "bookmarks" ? (
@@ -195,23 +218,18 @@ export function Library() {
           title="Libreria"
           onClose={() => setOptions(false)}
           groups={[
-            // Con poche serie lo scaffale si sceglie qui, senza una riga in più nella pagina
-            ...(manyShelves
-              ? []
-              : [
-                  {
-                    title: "Mostra",
-                    value: shelf,
-                    choices: [
-                      { id: "all", label: `Tutte · ${data.length}` },
-                      ...SHELVES.filter((s) => counts.get(s.id)).map((s) => ({
-                        id: s.id,
-                        label: `${s.label} · ${counts.get(s.id)}`,
-                      })),
-                    ],
-                    onPick: (id: string) => setShelf(id as Shelf | "all"),
-                  },
-                ]),
+            {
+              title: "Mostra",
+              value: shelf,
+              choices: [
+                { id: "all", label: `Tutte · ${data.length}` },
+                ...SHELVES.filter((s) => counts.get(s.id) || s.id === shelf).map((s) => ({
+                  id: s.id,
+                  label: `${s.label} · ${counts.get(s.id) ?? 0}`,
+                })),
+              ],
+              onPick: (id: string) => setShelf(id as Shelf | "all"),
+            },
             {
               title: "Ordina per",
               value: sort,
