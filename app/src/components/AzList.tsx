@@ -95,17 +95,18 @@ function rowMeta(s: SeriesSummary): string {
 }
 
 /** Lente sull'alfabeto: la lettera premuta e le vicine crescono e si spostano verso il centro dello schermo */
-const LENS: { size: number; dx: number; weight: number; color: string }[] = [
-  { size: 34, dx: -46, weight: 800, color: "var(--accent)" },
-  { size: 20, dx: -26, weight: 800, color: "var(--text)" },
-  { size: 15, dx: -12, weight: 700, color: "var(--text)" },
-  { size: 12, dx: -4, weight: 700, color: "var(--dim)" },
+const LENS: { scale: number; dx: number; weight: number; color: string }[] = [
+  { scale: 5.6, dx: -110, weight: 800, color: "var(--accent)" },
+  { scale: 3, dx: -64, weight: 800, color: "var(--text)" },
+  { scale: 2, dx: -34, weight: 800, color: "var(--text)" },
+  { scale: 1.4, dx: -14, weight: 700, color: "var(--dim)" },
+  { scale: 1.15, dx: -4, weight: 700, color: "var(--dim)" },
 ];
 function lensStyle(distance: number) {
   const lens = LENS[distance];
   if (!lens) return undefined;
   // scale invece di font-size: le lettere crescono senza spostare le altre
-  return { transform: `translateX(${lens.dx}px) scale(${lens.size / 10})`, fontWeight: lens.weight, color: lens.color };
+  return { transform: `translateX(${lens.dx}px) scale(${lens.scale})`, fontWeight: lens.weight, color: lens.color };
 }
 
 export function AzList({
