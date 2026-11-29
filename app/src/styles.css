@@ -959,6 +959,40 @@ a {
   font-weight: 700;
   color: var(--accent);
 }
+/* Lettera grande al centro mentre si scorre l'alfabeto o si salta */
+.az-bubble {
+  position: fixed;
+  left: 50%;
+  top: 42%;
+  z-index: 16;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  width: 88px;
+  height: 88px;
+  border-radius: 20px;
+  background: rgb(38 41 46 / 0.94);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.45);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.az-bubble strong {
+  font-size: 38px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--accent);
+}
+.az-bubble span {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--dim);
+}
+.az-error {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
 .az-index {
   position: fixed;
   right: max(2px, calc((100vw - 760px) / 2 + 2px));

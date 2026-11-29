@@ -30,17 +30,62 @@ function loadPage(type: string, status: string, page: number): Promise<SearchRes
   return hit;
 }
 
+// Ultima lettera di ogni pagina già vista, per filtro: restringe la ricerca dei salti successivi
+const lastLetters = new Map<string, Map<number, string>>();
+function notePage(type: string, status: string, page: number, items: SeriesSummary[]) {
+  const key = `${type}|${status}`;
+  const last = items[items.length - 1];
+  if (!last) return;
+  if (!lastLetters.has(key)) lastLetters.set(key, new Map());
+  lastLetters.get(key)!.set(page, letterOf(last.title));
+}
+
+// Pagina da cui parte ogni lettera, ricordata per un giorno: il secondo salto non cerca più
+const JUMPS_KEY = "tankobon.azJumps";
+const JUMPS_TTL = 24 * 60 * 60 * 1000;
+function savedJump(filter: string, letter: string): number | undefined {
+  try {
+    const all = JSON.parse(localStorage.getItem(JUMPS_KEY) ?? "{}") as Record<string, { at: number; pages: Record<string, number> }>;
+    const f = all[filter];
+    return f && Date.now() - f.at < JUMPS_TTL ? f.pages[letter] : undefined;
+  } catch {
+    return undefined;
+  }
+}
+function saveJump(filter: string, letter: string, page: number) {
+  try {
+    const all = JSON.parse(localStorage.getItem(JUMPS_KEY) ?? "{}") as Record<string, { at: number; pages: Record<string, number> }>;
+    const f = all[filter] && Date.now() - all[filter].at < JUMPS_TTL ? all[filter] : { at: Date.now(), pages: {} };
+    f.pages[letter] = page;
+    all[filter] = f;
+    localStorage.setItem(JUMPS_KEY, JSON.stringify(all));
+  } catch {
+    // Senza memoria del browser si cerca ogni volta
+  }
+}
+
 /** Prima pagina che arriva alla lettera cercata: ricerca binaria sulle pagine ordinate */
 async function pageForLetter(type: string, status: string, letter: string, totalPages: number): Promise<number> {
+  const filter = `${type}|${status}`;
+  const saved = savedJump(filter, letter);
+  if (saved && saved <= totalPages) return saved;
   let lo = 1;
   let hi = totalPages;
+  // Le pagine già viste stringono i limiti prima di chiedere al sito
+  for (const [page, last] of lastLetters.get(filter) ?? []) {
+    if (rank(last) < rank(letter)) lo = Math.max(lo, page + 1);
+    else hi = Math.min(hi, page);
+  }
+  if (lo > hi) lo = hi;
   while (lo < hi) {
     const mid = Math.floor((lo + hi) / 2);
     const { items } = await loadPage(type, status, mid);
+    notePage(type, status, mid, items);
     const last = items[items.length - 1];
     if (last && rank(letterOf(last.title)) < rank(letter)) lo = mid + 1;
     else hi = mid;
   }
+  saveJump(filter, letter, lo);
   return lo;
 }
 
@@ -68,17 +113,23 @@ export function AzList({
   const [busy, setBusy] = useState(false);
   const [active, setActive] = useState("#");
   const [scrub, setScrub] = useState<string>();
+  // Salto in corso: la lettera resta accesa e al centro c'è il riquadro con "Cerco…"
+  const [jumping, setJumping] = useState<string>();
   const pendingJump = useRef<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const indexRef = useRef<HTMLElement>(null);
 
-  // Filtri cambiati: si riparte dalla prima pagina
+  // Filtri cambiati (non alla prima apertura): si riparte dalla prima pagina, in cima
+  const filterKey = `${type}|${status}`;
+  const shownFilter = useRef(filterKey);
   useEffect(() => {
+    if (shownFilter.current === filterKey) return;
+    shownFilter.current = filterKey;
     setRange({ start: 1, end: 1 });
     setPages(new Map());
     setInfo(undefined);
     window.scrollTo(0, 0);
-  }, [type, status]);
+  }, [filterKey]);
 
   // Carica le pagine dell'intervallo che mancano
   useEffect(() => {
@@ -96,8 +147,12 @@ export function AzList({
           for (const [p, r] of loaded) next.set(p, r.items);
           return next;
         });
-        setInfo({ totalPages: loaded[0][1].totalPages, total: loaded[0][1].total });
+        for (const [p, r] of loaded) notePage(type, status, p, r.items);
+        const totalPages = loaded[0][1].totalPages;
+        setInfo({ totalPages, total: loaded[0][1].total });
         setBusy(false);
+        // Si prepara già la pagina dopo, così scorrendo non si aspetta
+        if (range.end < totalPages) loadPage(type, status, range.end + 1).catch(() => {});
       },
       (e: Error) => {
         if (!alive) return;
@@ -132,13 +187,16 @@ export function AzList({
     if (!el || !hasMore || busy || error) return;
     const io = new IntersectionObserver((entries) => {
       if (entries.some((e) => e.isIntersecting)) setRange((r) => ({ ...r, end: r.end + 1 }));
-    }, { rootMargin: "600px 0px" });
+    }, { rootMargin: "1500px 0px" });
     io.observe(el);
     return () => io.disconnect();
   }, [hasMore, busy, error, groups.length]);
 
   // Lettera attiva: l'ultima intestazione passata sotto la riga delle schede
+  const jumpingRef = useRef<string | undefined>(undefined);
+  jumpingRef.current = jumping;
   const updateActive = useCallback(() => {
+    if (jumpingRef.current) return;
     const heads = listRef.current?.querySelectorAll<HTMLElement>(".az-letter");
     if (!heads?.length) return;
     const line = 120;
@@ -164,6 +222,8 @@ export function AzList({
     if (!target) return;
     pendingJump.current = null;
     target.scrollIntoView({ block: "start" });
+    jumpingRef.current = undefined;
+    setJumping(undefined);
     updateActive();
   });
 
@@ -176,15 +236,14 @@ export function AzList({
       here.scrollIntoView({ block: "start" });
       return;
     }
+    setJumping(letter);
     try {
-      setBusy(true);
       const page = await pageForLetter(type, status, letter, info.totalPages);
       pendingJump.current = letter;
       setRange({ start: page, end: Math.min(page + 1, info.totalPages) });
     } catch (e) {
       setError((e as Error).message);
-    } finally {
-      setBusy(false);
+      setJumping(undefined);
     }
   };
 
@@ -208,12 +267,13 @@ export function AzList({
     setScrub(undefined);
   };
 
-  const shown = scrub ?? active;
+  const shown = scrub ?? jumping ?? active;
+  const bubble = scrub ?? jumping;
   const line = [...summary, info?.total !== undefined ? `${thousands(info.total)} serie` : ""].filter(Boolean).join(" · ");
 
   return (
     <div className="az">
-      <p className="az-summary">{line || "Carico il catalogo…"}</p>
+      <p className="az-summary">{line || (error ? "Catalogo non disponibile" : "Carico il catalogo…")}</p>
 
       {range.start > 1 && (
         <button
@@ -250,11 +310,29 @@ export function AzList({
       </div>
 
       {error ? (
-        <p className="notice notice-error">{error}</p>
+        <div className="az-error">
+          <p className="notice notice-error">{error}</p>
+          <button
+            className="btn"
+            onClick={() => {
+              setError(undefined);
+              setPages((prev) => new Map(prev));
+            }}
+          >
+            Riprova
+          </button>
+        </div>
       ) : busy ? (
         <p className="notice">Carico…</p>
       ) : null}
       <div ref={sentinel} aria-hidden="true" />
+
+      {bubble && (
+        <div className="az-bubble" role="status" aria-live="polite">
+          <strong>{bubble}</strong>
+          {jumping && !scrub && <span>Cerco…</span>}
+        </div>
+      )}
 
       <nav
         className="az-index"
