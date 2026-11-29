@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Icon } from "../components/Icon";
 import { SeriesCard } from "../components/SeriesCard";
@@ -40,6 +40,9 @@ const VIEWS: { id: LibraryView; label: string }[] = [
   { id: "list", label: "Lista" },
 ];
 
+/** Spazio tra la riga delle schede e il contenuto (margine sotto .library-row) */
+const ROW_GAP = 14;
+
 /** Da quante serie in su compare la ricerca nella libreria */
 const SEARCH_FROM = 6;
 
@@ -49,6 +52,16 @@ export function Library() {
   const [sort, setSort] = useState<LibrarySort>(getLibrarySort);
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
+  // La riga delle schede resta fissa in alto: cambiando sezione, quella nuova parte dal suo inizio sotto la riga
+  const rowRef = useRef<HTMLDivElement>(null);
+  const paneTop = () => (rowRef.current ? rowRef.current.getBoundingClientRect().bottom + ROW_GAP : 0);
+  const pagerRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const pager = pagerRef.current;
+    if (!pager) return;
+    const over = paneTop() - pager.getBoundingClientRect().top;
+    if (over > 1) window.scrollBy(0, -over);
+  }, [tab]);
   const closeSearch = () => {
     setSearching(false);
     setQuery("");
@@ -132,7 +145,7 @@ export function Library() {
       {showWelcome && <Welcome libraryIds={libraryIds} />}
 
       {(data.length > 0 || (bookmarks?.length ?? 0) > 0) && (
-        <div className={`library-row${searching && tab === "series" ? " is-searching" : ""}`} style={showWelcome ? { marginTop: 24 } : undefined}>
+        <div ref={rowRef} className={`library-row${searching && tab === "series" ? " is-searching" : ""}`} style={showWelcome ? { marginTop: 24 } : undefined}>
           {searching && tab === "series" ? (
             <>
               <label className="library-search">
@@ -183,59 +196,62 @@ export function Library() {
         </div>
       )}
 
-      <SwipePager
-        index={TABS.indexOf(tab)}
-        count={TABS.length}
-        onChange={(i) => setTab(TABS[i])}
-        disabled={searching || !(data.length > 0 || (bookmarks?.length ?? 0) > 0)}
-        renderPage={(i) => {
-          const t = TABS[i];
-          return (
-            <div className="library-pane">
-              {t === "series" && shelfInfo && (
-                <button className="filter-chip" onClick={() => setShelf("all")} aria-label={`Togli il filtro ${shelfInfo.label}`}>
-                  {shelfInfo.label} · {counts.get(shelfInfo.id) ?? 0}
-                  <Icon name="close" size={14} />
-                </button>
-              )}
+      <div ref={pagerRef}>
+        <SwipePager
+          topInset={paneTop}
+          index={TABS.indexOf(tab)}
+          count={TABS.length}
+          onChange={(i) => setTab(TABS[i])}
+          disabled={searching || !(data.length > 0 || (bookmarks?.length ?? 0) > 0)}
+          renderPage={(i) => {
+            const t = TABS[i];
+            return (
+              <div className="library-pane">
+                {t === "series" && shelfInfo && (
+                  <button className="filter-chip" onClick={() => setShelf("all")} aria-label={`Togli il filtro ${shelfInfo.label}`}>
+                    {shelfInfo.label} · {counts.get(shelfInfo.id) ?? 0}
+                    <Icon name="close" size={14} />
+                  </button>
+                )}
 
-              {t === "series" && query && visible.length > 0 && (
-                <span className="library-count">
-                  {visible.length} {visible.length === 1 ? "risultato" : "risultati"} in Serie
-                </span>
-              )}
+                {t === "series" && query && visible.length > 0 && (
+                  <span className="library-count">
+                    {visible.length} {visible.length === 1 ? "risultato" : "risultati"} in Serie
+                  </span>
+                )}
 
-              {t === "bookmarks" ? (
-                <BookmarkList bookmarks={bookmarks ?? []} showSeries />
-              ) : t === "history" ? (
-                <History />
-              ) : data.length === 0 ? null : visible.length === 0 ? (
-                <p className="notice">{query ? `Nessuna serie con “${query}”.` : "Nessuna serie in questo scaffale."}</p>
-              ) : (
-                <div className={view === "list" ? "series-list" : `grid${view === "small" ? " grid-small" : ""}`}>
-                  {visible.map((s) => {
-                    const info = readingInfo(s.series, s.progress);
-                    const nuovi = newCount(s, s.progress);
-                    return (
-                      <SeriesCard
-                        key={s.id}
-                        id={s.id}
-                        slug={s.series.slug}
-                        title={s.series.title}
-                        cover={s.series.cover}
-                        meta={info.meta}
-                        progress={info.ratio}
-                        row={view === "list"}
-                        badge={nuovi ? `${nuovi} ${nuovi === 1 ? "nuovo" : "nuovi"}` : undefined}
-                      />
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          );
-        }}
-      />
+                {t === "bookmarks" ? (
+                  <BookmarkList bookmarks={bookmarks ?? []} showSeries />
+                ) : t === "history" ? (
+                  <History />
+                ) : data.length === 0 ? null : visible.length === 0 ? (
+                  <p className="notice">{query ? `Nessuna serie con “${query}”.` : "Nessuna serie in questo scaffale."}</p>
+                ) : (
+                  <div className={view === "list" ? "series-list" : `grid${view === "small" ? " grid-small" : ""}`}>
+                    {visible.map((s) => {
+                      const info = readingInfo(s.series, s.progress);
+                      const nuovi = newCount(s, s.progress);
+                      return (
+                        <SeriesCard
+                          key={s.id}
+                          id={s.id}
+                          slug={s.series.slug}
+                          title={s.series.title}
+                          cover={s.series.cover}
+                          meta={info.meta}
+                          progress={info.ratio}
+                          row={view === "list"}
+                          badge={nuovi ? `${nuovi} ${nuovi === 1 ? "nuovo" : "nuovi"}` : undefined}
+                        />
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          }}
+        />
+      </div>
 
       {options && (
         <OptionsSheet

@@ -2200,11 +2200,18 @@ button.settings-row:active {
 
 /* Riga della libreria: schede sottolineate, lente e filtri; con la ricerca aperta diventa il campo */
 .library-row {
+  /* Resta fissa in alto mentre scorre solo il contenuto delle sezioni */
+  position: sticky;
+  top: var(--safe-t);
+  z-index: 20;
   display: flex;
   align-items: center;
   gap: 2px;
   margin: 20px 0 14px;
   border-bottom: 1px solid var(--line);
+  background: var(--bg);
+  /* Copre anche la fascia della barra di stato sopra la riga */
+  box-shadow: 0 calc(-1 * var(--safe-t)) 0 var(--bg);
 }
 .library-tabs {
   flex-grow: 1;
@@ -2285,6 +2292,9 @@ button.settings-row:active {
 }
 /* Sezioni che si sfogliano col dito: le vicine si vedono solo durante il gesto */
 .swipe-pager {
+  /* Fino ai bordi dello schermo: le sezioni entrano ed escono senza essere tagliate ai margini */
+  margin: 0 calc(-1 * var(--pad));
+  padding: 0 var(--pad);
   overflow: hidden;
   touch-action: pan-y;
 }
@@ -2300,8 +2310,10 @@ button.settings-row:active {
   overflow: hidden;
   pointer-events: none;
 }
+/* Anche una sezione corta riempie lo schermo, così la riga può restare in cima quando si cambia sezione */
 .library-pane {
-  min-height: 60vh;
+  min-height: calc(100vh - var(--safe-t) - 55px - var(--tabbar-h) - var(--safe-b) - 16px);
+  min-height: calc(100dvh - var(--safe-t) - 55px - var(--tabbar-h) - var(--safe-b) - 16px);
 }
 .library-count {
   display: block;
