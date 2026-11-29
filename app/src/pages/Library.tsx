@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type TouchEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Icon } from "../components/Icon";
 import { SeriesCard } from "../components/SeriesCard";
@@ -6,6 +6,7 @@ import { Welcome } from "../components/Welcome";
 import { Resume, type ResumeItem } from "../components/Resume";
 import { History } from "../components/History";
 import { OptionsSheet } from "../components/OptionsSheet";
+import { SwipePager } from "../components/SwipePager";
 import { getLibrarySort, getLibraryView, getResumeStyle, saveLibrarySort, saveLibraryView, type LibraryView } from "../lib/config";
 import { matchesQuery, SHELVES, shelfOf, SORTS, sortSeries, type LibrarySort, type Shelf } from "../lib/shelves";
 import { allBookmarks, allProgress, librarySeries, type ProgressRecord, type SeriesRecord } from "../lib/db";
@@ -33,15 +34,6 @@ function readingInfo(series: Series, progress?: ProgressRecord) {
 type Tab = "series" | "bookmarks" | "history";
 const TABS: Tab[] = ["series", "bookmarks", "history"];
 
-/** Un elemento sotto il dito che scorre già di lato (es. un carosello) tiene lo swipe per sé */
-function scrollsSideways(el: Element | null): boolean {
-  for (let e = el; e && e !== document.body; e = e.parentElement) {
-    const ox = getComputedStyle(e).overflowX;
-    if ((ox === "auto" || ox === "scroll") && e.scrollWidth > e.clientWidth) return true;
-  }
-  return false;
-}
-
 const VIEWS: { id: LibraryView; label: string }[] = [
   { id: "large", label: "Griglia grande" },
   { id: "small", label: "Griglia piccola" },
@@ -52,7 +44,7 @@ const VIEWS: { id: LibraryView; label: string }[] = [
 const SEARCH_FROM = 6;
 
 export function Library() {
-  const [tab, setTabState] = useState<Tab>("series");
+  const [tab, setTab] = useState<Tab>("series");
   const [shelf, setShelf] = useState<Shelf | "all">("all");
   const [sort, setSort] = useState<LibrarySort>(getLibrarySort);
   const [query, setQuery] = useState("");
@@ -63,32 +55,6 @@ export function Library() {
   };
   const [options, setOptions] = useState(false);
 
-  // Da che lato entra la sezione nuova, per l'animazione
-  const [enterFrom, setEnterFrom] = useState<"left" | "right">();
-  const setTab = (next: Tab) => {
-    if (next === tab) return;
-    setEnterFrom(TABS.indexOf(next) > TABS.indexOf(tab) ? "right" : "left");
-    setTabState(next);
-  };
-  // Swipe orizzontale sul contenuto: sezione successiva o precedente
-  const touch = useRef<{ x: number; y: number } | null>(null);
-  const onTouchStart = (e: TouchEvent) => {
-    const t = e.touches[0];
-    const edge = 24; // i bordi dello schermo restano al gesto "indietro" del telefono
-    const ok = e.touches.length === 1 && t.clientX > edge && t.clientX < window.innerWidth - edge;
-    touch.current = ok && !scrollsSideways(e.target as Element) ? { x: t.clientX, y: t.clientY } : null;
-  };
-  const onTouchEnd = (e: TouchEvent) => {
-    const start = touch.current;
-    touch.current = null;
-    if (!start || searching) return;
-    const t = e.changedTouches[0];
-    const dx = t.clientX - start.x;
-    const dy = t.clientY - start.y;
-    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-    const next = TABS[TABS.indexOf(tab) + (dx < 0 ? 1 : -1)];
-    if (next) setTab(next);
-  };
   const [view, setView] = useState<LibraryView>(getLibraryView);
   const chooseView = (v: LibraryView) => {
     setView(v);
@@ -217,54 +183,59 @@ export function Library() {
         </div>
       )}
 
-      <div
-        key={tab}
-        className={`library-pane${enterFrom ? ` enter-${enterFrom}` : ""}`}
-        onTouchStart={onTouchStart}
-        onTouchEnd={onTouchEnd}
-        onTouchCancel={() => (touch.current = null)}
-      >
-        {tab === "series" && shelfInfo && (
-          <button className="filter-chip" onClick={() => setShelf("all")} aria-label={`Togli il filtro ${shelfInfo.label}`}>
-            {shelfInfo.label} · {counts.get(shelfInfo.id) ?? 0}
-            <Icon name="close" size={14} />
-          </button>
-        )}
+      <SwipePager
+        index={TABS.indexOf(tab)}
+        count={TABS.length}
+        onChange={(i) => setTab(TABS[i])}
+        disabled={searching || !(data.length > 0 || (bookmarks?.length ?? 0) > 0)}
+        renderPage={(i) => {
+          const t = TABS[i];
+          return (
+            <div className="library-pane">
+              {t === "series" && shelfInfo && (
+                <button className="filter-chip" onClick={() => setShelf("all")} aria-label={`Togli il filtro ${shelfInfo.label}`}>
+                  {shelfInfo.label} · {counts.get(shelfInfo.id) ?? 0}
+                  <Icon name="close" size={14} />
+                </button>
+              )}
 
-        {tab === "series" && query && visible.length > 0 && (
-          <span className="library-count">
-            {visible.length} {visible.length === 1 ? "risultato" : "risultati"} in Serie
-          </span>
-        )}
+              {t === "series" && query && visible.length > 0 && (
+                <span className="library-count">
+                  {visible.length} {visible.length === 1 ? "risultato" : "risultati"} in Serie
+                </span>
+              )}
 
-        {tab === "bookmarks" ? (
-          <BookmarkList bookmarks={bookmarks ?? []} showSeries />
-        ) : tab === "history" ? (
-          <History />
-        ) : data.length === 0 ? null : visible.length === 0 ? (
-          <p className="notice">{query ? `Nessuna serie con “${query}”.` : "Nessuna serie in questo scaffale."}</p>
-        ) : (
-          <div className={view === "list" ? "series-list" : `grid${view === "small" ? " grid-small" : ""}`}>
-            {visible.map((s) => {
-              const info = readingInfo(s.series, s.progress);
-              const nuovi = newCount(s, s.progress);
-              return (
-                <SeriesCard
-                  key={s.id}
-                  id={s.id}
-                  slug={s.series.slug}
-                  title={s.series.title}
-                  cover={s.series.cover}
-                  meta={info.meta}
-                  progress={info.ratio}
-                  row={view === "list"}
-                  badge={nuovi ? `${nuovi} ${nuovi === 1 ? "nuovo" : "nuovi"}` : undefined}
-                />
-              );
-            })}
-          </div>
-        )}
-      </div>
+              {t === "bookmarks" ? (
+                <BookmarkList bookmarks={bookmarks ?? []} showSeries />
+              ) : t === "history" ? (
+                <History />
+              ) : data.length === 0 ? null : visible.length === 0 ? (
+                <p className="notice">{query ? `Nessuna serie con “${query}”.` : "Nessuna serie in questo scaffale."}</p>
+              ) : (
+                <div className={view === "list" ? "series-list" : `grid${view === "small" ? " grid-small" : ""}`}>
+                  {visible.map((s) => {
+                    const info = readingInfo(s.series, s.progress);
+                    const nuovi = newCount(s, s.progress);
+                    return (
+                      <SeriesCard
+                        key={s.id}
+                        id={s.id}
+                        slug={s.series.slug}
+                        title={s.series.title}
+                        cover={s.series.cover}
+                        meta={info.meta}
+                        progress={info.ratio}
+                        row={view === "list"}
+                        badge={nuovi ? `${nuovi} ${nuovi === 1 ? "nuovo" : "nuovi"}` : undefined}
+                      />
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        }}
+      />
 
       {options && (
         <OptionsSheet
