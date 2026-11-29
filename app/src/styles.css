@@ -2360,13 +2360,40 @@ button.settings-row:active {
   margin: 0;
   padding: 0;
 }
+.history-item {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+}
 .history-row {
   display: flex;
+  flex: 1;
+  min-width: 0;
   align-items: center;
   gap: 12px;
   min-height: 64px;
   padding: 6px 0;
-  border-bottom: 1px solid var(--line);
+}
+/* × per togliere la voce: area da 44px, l'icona allineata al bordo destro */
+.history-remove {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -12px;
+  border: 0;
+  background: none;
+  color: var(--faint);
+}
+.history-clear {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 20px;
+  color: var(--dim);
 }
 .history-cover {
   width: 40px;

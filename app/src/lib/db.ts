@@ -47,6 +47,8 @@ export interface PositionRecord {
   page: number;
   pageCount: number;
   updatedAt: number;
+  /** Tolta dalla cronologia: la pagina resta ricordata; torna visibile alla prossima lettura del capitolo */
+  hidden?: boolean;
 }
 
 export interface BookmarkRecord {
@@ -197,6 +199,17 @@ export async function getPosition(chapterId: string): Promise<PositionRecord | u
 /** Tutte le pagine raggiunte, dalla più recente: la cronologia di lettura */
 export async function allPositions(): Promise<PositionRecord[]> {
   return (await (await db()).getAll("positions")).sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
+/** Toglie (o rimette) capitoli dalla cronologia senza dimenticare la pagina raggiunta */
+export async function setHiddenInHistory(chapterIds: string[], hidden: boolean): Promise<void> {
+  const tx = (await db()).transaction("positions", "readwrite");
+  for (const id of chapterIds) {
+    const p = await tx.store.get(id);
+    if (p) await tx.store.put({ ...p, hidden: hidden || undefined });
+  }
+  await tx.done;
+  changed();
 }
 
 export async function allSeriesRecords(): Promise<SeriesRecord[]> {
