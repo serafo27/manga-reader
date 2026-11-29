@@ -893,39 +893,49 @@ a {
   font-size: 12px;
   color: var(--dim);
 }
-.az-prev {
-  display: block;
-  width: 100%;
-  min-height: 44px;
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  background: none;
-  color: var(--accent);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 700;
+.catalog-count {
+  flex: none;
+  font-size: 12px;
+  color: var(--dim);
+}
+/* Elenco virtuale: ogni riga ha il suo posto, si disegnano solo quelle vicine allo schermo */
+.az-list {
+  position: relative;
+}
+.az-slot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
 }
 .az-letter {
+  box-sizing: border-box;
+  height: 30px;
   margin: 0;
   padding: 10px 0 4px;
   border-bottom: 1px solid var(--line);
   font-size: 13px;
   font-weight: 800;
   color: var(--accent);
-  /* Saltando a una lettera, l'intestazione si ferma sotto la riga delle schede */
-  scroll-margin-top: calc(var(--safe-t) + 50px);
-}
-.az-rows {
-  margin: 0 0 6px;
-  padding: 0;
-  list-style: none;
 }
 .az-row {
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 64px;
+  height: 64px;
   border-bottom: 1px solid var(--line);
+}
+.az-row.is-placeholder .az-body i {
+  display: block;
+  width: 60%;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--surface);
+}
+.az-row.is-placeholder .az-body i + i {
+  width: 40%;
+  height: 10px;
 }
 .az-cover {
   flex: none;
@@ -945,6 +955,9 @@ a {
 .az-body strong {
   font-size: 14px;
   font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .az-body span {
   font-size: 12px;

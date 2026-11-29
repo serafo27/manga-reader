@@ -1,5 +1,5 @@
-// Catalogo dalla A alla Z: serie per lettera, alfabeto laterale per saltare, pagine caricate scorrendo
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+// Catalogo dalla A alla Z: un solo elenco da scorrere, alfabeto laterale per saltare, pagine caricate quando servono
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { Link } from "react-router-dom";
 import { librarySeries } from "../lib/db";
 import { useDb } from "../lib/hooks";
@@ -96,11 +96,11 @@ function rowMeta(s: SeriesSummary): string {
 
 /** Lente sull'alfabeto: la lettera premuta e le vicine crescono e si spostano verso il centro dello schermo */
 const LENS: { scale: number; dx: number; weight: number; color: string }[] = [
-  { scale: 5.6, dx: -110, weight: 800, color: "var(--accent)" },
-  { scale: 3, dx: -64, weight: 800, color: "var(--text)" },
-  { scale: 2, dx: -34, weight: 800, color: "var(--text)" },
-  { scale: 1.4, dx: -14, weight: 700, color: "var(--dim)" },
-  { scale: 1.15, dx: -4, weight: 700, color: "var(--dim)" },
+  { scale: 4.4, dx: -80, weight: 800, color: "var(--accent)" },
+  { scale: 2.4, dx: -46, weight: 800, color: "var(--text)" },
+  { scale: 1.7, dx: -24, weight: 800, color: "var(--text)" },
+  { scale: 1.25, dx: -9, weight: 700, color: "var(--dim)" },
+  { scale: 1.08, dx: -2, weight: 700, color: "var(--dim)" },
 ];
 function lensStyle(distance: number) {
   const lens = LENS[distance];
@@ -109,153 +109,194 @@ function lensStyle(distance: number) {
   return { transform: `translateX(${lens.dx}px) scale(${lens.scale})`, fontWeight: lens.weight, color: lens.color };
 }
 
+// Elenco "virtuale": tutte le serie hanno il loro posto, ma si disegnano solo quelle vicine allo schermo
+const ROW_H = 64;
+const HEAD_H = 30;
+const OVERSCAN = 900;
+
+/** Altezza della riga delle schede che resta fissa in alto: un salto mette la lettera subito sotto */
+function stickyBottom(): number {
+  const row = document.querySelector<HTMLElement>(".catalog-row");
+  return row ? row.getBoundingClientRect().height + (parseFloat(getComputedStyle(row).top) || 0) + 8 : 0;
+}
+
+/** Primo indice i con tops[i + 1] > y (la riga che contiene y) */
+function rowAt(tops: Float64Array, n: number, y: number): number {
+  let lo = 0;
+  let hi = n - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (tops[mid + 1] <= y) lo = mid + 1;
+    else hi = mid;
+  }
+  return Math.max(0, lo);
+}
+
 export function AzList({
   type,
   status,
-  summary,
+  onTotal,
 }: {
   type: string;
   status: string;
-  /** Riga sopra l'elenco, es. "Manga · In corso"; il numero di serie si aggiunge in fondo */
-  summary: string[];
+  /** Numero di serie con i filtri attuali, da mostrare altrove */
+  onTotal?: (total: number | undefined) => void;
 }) {
   const library = useDb(async () => new Set((await librarySeries()).map((s) => s.id)), []);
-  // Pagine mostrate: da start a end comprese
-  const [range, setRange] = useState({ start: 1, end: 1 });
   const [pages, setPages] = useState<Map<number, SeriesSummary[]>>(new Map());
-  const [info, setInfo] = useState<{ totalPages: number; total?: number }>();
+  const [meta, setMeta] = useState<{ total: number; totalPages: number; per: number }>();
   const [error, setError] = useState<string>();
-  const [busy, setBusy] = useState(false);
+  const [view, setView] = useState({ start: 0, end: 900 });
   const [active, setActive] = useState("#");
   const [scrub, setScrub] = useState<string>();
-  // Salto in corso: la lettera resta accesa e al centro c'è il riquadro con "Cerco…"
   const [jumping, setJumping] = useState<string>();
-  const pendingJump = useRef<string | null>(null);
+  const loading = useRef(new Set<number>());
   const listRef = useRef<HTMLDivElement>(null);
   const indexRef = useRef<HTMLElement>(null);
-
-  // Filtri cambiati (non alla prima apertura): si riparte dalla prima pagina, in cima
+  const pendingJump = useRef<number | null>(null);
   const filterKey = `${type}|${status}`;
+
+  const fetchPage = useCallback(
+    (page: number) => {
+      if (loading.current.has(page)) return;
+      loading.current.add(page);
+      loadPage(type, status, page).then(
+        (r) => {
+          loading.current.delete(page);
+          notePage(type, status, page, r.items);
+          setPages((prev) => new Map(prev).set(page, r.items));
+          if (page === 1 || !meta) {
+            const per = page === 1 ? r.items.length : (meta?.per ?? 20);
+            setMeta((m) => m ?? { total: r.total ?? r.totalPages * per, totalPages: r.totalPages, per: per || 20 });
+          }
+        },
+        (e: Error) => {
+          loading.current.delete(page);
+          setError(e.message);
+        },
+      );
+    },
+    [type, status, meta],
+  );
+
+  // Filtri cambiati (non alla prima apertura): si riparte dall'inizio
   const shownFilter = useRef(filterKey);
   useEffect(() => {
     if (shownFilter.current === filterKey) return;
     shownFilter.current = filterKey;
-    setRange({ start: 1, end: 1 });
+    loading.current.clear();
     setPages(new Map());
-    setInfo(undefined);
+    setMeta(undefined);
+    setError(undefined);
     window.scrollTo(0, 0);
   }, [filterKey]);
 
-  // Carica le pagine dell'intervallo che mancano
+  // La prima pagina dice quante serie ci sono e quante per pagina
   useEffect(() => {
-    let alive = true;
-    const missing: number[] = [];
-    for (let p = range.start; p <= range.end; p++) if (!pages.has(p)) missing.push(p);
-    if (missing.length === 0) return;
-    setBusy(true);
-    setError(undefined);
-    Promise.all(missing.map((p) => loadPage(type, status, p).then((r) => [p, r] as const))).then(
-      (loaded) => {
-        if (!alive) return;
-        setPages((prev) => {
-          const next = new Map(prev);
-          for (const [p, r] of loaded) next.set(p, r.items);
-          return next;
-        });
-        for (const [p, r] of loaded) notePage(type, status, p, r.items);
-        const totalPages = loaded[0][1].totalPages;
-        setInfo({ totalPages, total: loaded[0][1].total });
-        setBusy(false);
-        // Si prepara già la pagina dopo, così scorrendo non si aspetta
-        if (range.end < totalPages) loadPage(type, status, range.end + 1).catch(() => {});
-      },
-      (e: Error) => {
-        if (!alive) return;
-        setError(e.message);
-        setBusy(false);
-      },
-    );
-    return () => {
-      alive = false;
+    if (!meta && !pages.has(1) && !error) fetchPage(1);
+  }, [meta, pages, error, fetchPage]);
+
+  useEffect(() => onTotal?.(meta?.total), [meta?.total, onTotal]);
+
+  // Posizione di ogni riga: 64 px, più l'intestazione quando cambia la lettera
+  const n = meta?.total ?? 0;
+  const per = meta?.per ?? 20;
+  const itemAt = useCallback((i: number) => pages.get(Math.floor(i / per) + 1)?.[i % per], [pages, per]);
+  const { tops, heads } = useMemo(() => {
+    const tops = new Float64Array(n + 1);
+    const heads = new Uint8Array(n);
+    let prev: string | undefined;
+    for (let i = 0; i < n; i++) {
+      const it = itemAt(i);
+      const letter = it ? letterOf(it.title) : undefined;
+      // Si sa che la lettera cambia solo se la riga prima è già arrivata (o è la prima)
+      if (letter && (i === 0 || (prev !== undefined && prev !== letter))) heads[i] = 1;
+      prev = letter;
+      tops[i + 1] = tops[i] + ROW_H + (heads[i] ? HEAD_H : 0);
+    }
+    return { tops, heads };
+  }, [n, itemAt]);
+
+  // Quale tratto dell'elenco è sullo schermo
+  useEffect(() => {
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      const el = listRef.current;
+      if (!el) return;
+      const top = el.getBoundingClientRect().top;
+      setView((v) => {
+        const start = Math.max(0, -top - OVERSCAN);
+        const end = window.innerHeight - top + OVERSCAN;
+        return Math.abs(v.start - start) < 40 && Math.abs(v.end - end) < 40 ? v : { start, end };
+      });
     };
-  }, [range, pages, type, status]);
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(measure);
+    };
+    measure();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
+  }, [n]);
 
-  // Serie in ordine, divise per lettera (una serie ripetuta tra due pagine compare una volta)
-  const groups: { letter: string; items: SeriesSummary[] }[] = [];
-  const seen = new Set<string>();
-  for (let p = range.start; p <= range.end; p++) {
-    for (const s of pages.get(p) ?? []) {
-      if (seen.has(s.id)) continue;
-      seen.add(s.id);
-      const letter = letterOf(s.title);
-      const last = groups[groups.length - 1];
-      if (last && last.letter === letter) last.items.push(s);
-      else groups.push({ letter, items: [s] });
-    }
-  }
-  const hasMore = !!info && range.end < info.totalPages;
+  const first = n ? rowAt(tops, n, view.start) : 0;
+  const last = n ? rowAt(tops, n, view.end) : -1;
 
-  // Scorrendo verso il fondo si carica la pagina successiva
-  const sentinel = useRef<HTMLDivElement>(null);
+  // Carica le pagine delle righe vicine allo schermo che mancano
   useEffect(() => {
-    const el = sentinel.current;
-    if (!el || !hasMore || busy || error) return;
-    const io = new IntersectionObserver((entries) => {
-      if (entries.some((e) => e.isIntersecting)) setRange((r) => ({ ...r, end: r.end + 1 }));
-    }, { rootMargin: "1500px 0px" });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [hasMore, busy, error, groups.length]);
+    if (!meta || error) return;
+    const from = Math.floor(first / per) + 1;
+    const to = Math.min(meta.totalPages, Math.floor(last / per) + 1);
+    for (let p = from; p <= to; p++) if (!pages.has(p)) fetchPage(p);
+  }, [first, last, meta, per, pages, error, fetchPage]);
 
-  // Lettera attiva: l'ultima intestazione passata sotto la riga delle schede
-  const jumpingRef = useRef<string | undefined>(undefined);
-  jumpingRef.current = jumping;
-  const updateActive = useCallback(() => {
-    if (jumpingRef.current) return;
-    const heads = listRef.current?.querySelectorAll<HTMLElement>(".az-letter");
-    if (!heads?.length) return;
-    const line = 120;
-    let current = heads[0].dataset.letter ?? "#";
-    for (const h of heads) {
-      if (h.getBoundingClientRect().top <= line) current = h.dataset.letter ?? current;
-      else break;
-    }
-    setActive(current);
-  }, []);
-  useEffect(() => {
-    window.addEventListener("scroll", updateActive, { passive: true });
-    return () => window.removeEventListener("scroll", updateActive);
-  }, [updateActive]);
-  useLayoutEffect(updateActive, [updateActive, groups.length]);
-
-  // Dopo un salto: porta in vista la lettera chiesta (o la prima dopo, se non ce ne sono)
+  // Le righe sopra lo schermo che cambiano altezza (intestazioni arrivate dopo) non devono far saltare la vista
+  const anchor = useRef<{ index: number; top: number } | null>(null);
   useLayoutEffect(() => {
-    const want = pendingJump.current;
-    if (!want || busy) return;
-    const heads = [...(listRef.current?.querySelectorAll<HTMLElement>(".az-letter") ?? [])];
-    const target = heads.find((h) => rank(h.dataset.letter ?? "#") >= rank(want)) ?? heads[heads.length - 1];
-    if (!target) return;
+    const a = anchor.current;
+    const el = listRef.current;
+    if (a && el && pendingJump.current === null && a.index < n) {
+      const diff = tops[a.index] - a.top;
+      if (diff !== 0 && el.getBoundingClientRect().top + a.top < 0) window.scrollBy(0, diff);
+    }
+    // Riga in cima allo schermo, per la prossima volta
+    if (el && n) {
+      const y = Math.max(0, -el.getBoundingClientRect().top + stickyBottom());
+      const i = rowAt(tops, n, y);
+      anchor.current = { index: i, top: tops[i] };
+      const it = itemAt(i);
+      if (it && !jumping) setActive(letterOf(it.title));
+    }
+  }, [tops, n, view, itemAt, jumping]);
+
+  // Salto: quando la pagina della lettera è arrivata, si scorre lì
+  useLayoutEffect(() => {
+    const idx = pendingJump.current;
+    const el = listRef.current;
+    if (idx === null || !el || !itemAt(idx)) return;
     pendingJump.current = null;
-    target.scrollIntoView({ block: "start" });
-    jumpingRef.current = undefined;
+    const y = window.scrollY + el.getBoundingClientRect().top + tops[idx] - stickyBottom();
+    window.scrollTo(0, Math.max(0, y));
+    anchor.current = null;
     setJumping(undefined);
-    updateActive();
   });
 
   const jump = async (letter: string) => {
-    if (!info) return;
-    setActive(letter);
-    // Già nell'elenco: basta scorrere
-    const here = listRef.current?.querySelector<HTMLElement>(`.az-letter[data-letter="${letter}"]`);
-    if (here) {
-      here.scrollIntoView({ block: "start" });
-      return;
-    }
+    if (!meta) return;
     setJumping(letter);
+    setActive(letter);
     try {
-      const page = await pageForLetter(type, status, letter, info.totalPages);
-      pendingJump.current = letter;
-      setRange({ start: page, end: Math.min(page + 1, info.totalPages) });
+      const page = await pageForLetter(type, status, letter, meta.totalPages);
+      const { items } = await loadPage(type, status, page);
+      notePage(type, status, page, items);
+      const offset = items.findIndex((s) => rank(letterOf(s.title)) >= rank(letter));
+      pendingJump.current = (page - 1) * per + (offset < 0 ? Math.max(0, items.length - 1) : offset);
+      setPages((prev) => (prev.has(page) ? new Map(prev) : new Map(prev).set(page, items)));
     } catch (e) {
       setError((e as Error).message);
       setJumping(undefined);
@@ -286,47 +327,38 @@ export function AzList({
   // Lettera sotto il dito (o del salto in corso): l'alfabeto le fa da lente
   const focus = scrub ?? jumping;
   const focusIndex = focus ? LETTERS.indexOf(focus) : -1;
-  const line = [...summary, info?.total !== undefined ? `${thousands(info.total)} serie` : ""].filter(Boolean).join(" · ");
+
+  const rows = [];
+  for (let i = first; i <= last && i < n; i++) {
+    const it = itemAt(i);
+    rows.push(
+      <div key={i} className="az-slot" style={{ transform: `translateY(${tops[i]}px)` }}>
+        {heads[i] === 1 && it && <h2 className="az-letter">{letterOf(it.title)}</h2>}
+        {it ? (
+          <Link className="az-row" to={`/series/${it.id}/${it.slug}`}>
+            {it.cover ? <img className="az-cover" src={it.cover} alt="" loading="lazy" decoding="async" /> : <span className="az-cover" />}
+            <span className="az-body">
+              <strong>{it.title}</strong>
+              <span>{rowMeta(it)}</span>
+            </span>
+            {library?.has(it.id) && <span className="az-mine">In libreria</span>}
+          </Link>
+        ) : (
+          <div className="az-row is-placeholder" aria-hidden="true">
+            <span className="az-cover" />
+            <span className="az-body">
+              <i />
+              <i />
+            </span>
+          </div>
+        )}
+      </div>,
+    );
+  }
 
   return (
     <div className="az">
-      <p className="az-summary">{line || (error ? "Catalogo non disponibile" : "Carico il catalogo…")}</p>
-
-      {range.start > 1 && (
-        <button
-          className="az-prev"
-          onClick={() => setRange((r) => ({ ...r, start: r.start - 1 }))}
-          disabled={busy}
-        >
-          Mostra le serie precedenti
-        </button>
-      )}
-
-      <div className="az-list" ref={listRef}>
-        {groups.map((g, gi) => (
-          <section key={`${g.letter}-${gi}`}>
-            <h2 className="az-letter" data-letter={g.letter} id={gi === 0 || groups[gi - 1].letter !== g.letter ? `az-${g.letter}` : undefined}>
-              {g.letter}
-            </h2>
-            <ul className="az-rows">
-              {g.items.map((s) => (
-                <li key={s.id}>
-                  <Link className="az-row" to={`/series/${s.id}/${s.slug}`}>
-                    {s.cover ? <img className="az-cover" src={s.cover} alt="" loading="lazy" decoding="async" /> : <span className="az-cover" />}
-                    <span className="az-body">
-                      <strong>{s.title}</strong>
-                      <span>{rowMeta(s)}</span>
-                    </span>
-                    {library?.has(s.id) && <span className="az-mine">In libreria</span>}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
-      </div>
-
-      {error ? (
+      {error && (
         <div className="az-error">
           <p className="notice notice-error">{error}</p>
           <button
@@ -339,10 +371,12 @@ export function AzList({
             Riprova
           </button>
         </div>
-      ) : busy ? (
-        <p className="notice">Carico…</p>
-      ) : null}
-      <div ref={sentinel} aria-hidden="true" />
+      )}
+      {!meta && !error && <p className="notice">Carico il catalogo…</p>}
+
+      <div className="az-list" ref={listRef} style={{ height: n ? tops[n] : 0 }}>
+        {rows}
+      </div>
 
       {jumping && !scrub && (
         <span className="visually-hidden" role="status">

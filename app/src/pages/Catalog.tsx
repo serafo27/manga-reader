@@ -1,7 +1,7 @@
 // Catalogo: nuove uscite (feed di MangaWorld), classifiche, generi e tutte le serie dalla A alla Z
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { AzList } from "../components/AzList";
+import { AzList, thousands } from "../components/AzList";
 import { Icon } from "../components/Icon";
 import { OptionsSheet } from "../components/OptionsSheet";
 import { SwipePager } from "../components/SwipePager";
@@ -36,6 +36,7 @@ export function Catalog() {
     setAzState(next);
   };
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [azTotal, setAzTotal] = useState<number>();
   const azSummary = [TYPES.find((t) => t.id === az.type && t.id), STATUSES.find((t) => t.id === az.status && t.id)]
     .filter((x) => !!x)
     .map((x) => x!.label);
@@ -44,6 +45,7 @@ export function Catalog() {
     <div className="page">
       <header className="topbar">
         <h1 className="topbar-title catalog-title">Catalogo</h1>
+        {tab === "az" && azTotal !== undefined && <span className="catalog-count">{thousands(azTotal)} serie</span>}
         {tab === "az" && (
           <button
             className={`icon-btn catalog-filter${az.type || az.status ? " is-on" : ""}`}
@@ -78,7 +80,10 @@ export function Catalog() {
             ) : TABS[i].id === "genres" ? (
               <Genres />
             ) : (
-              <AzList type={az.type} status={az.status} summary={azSummary} />
+              <>
+                {azSummary.length > 0 && <p className="az-summary">{azSummary.join(" · ")}</p>}
+                <AzList type={az.type} status={az.status} onTotal={setAzTotal} />
+              </>
             )}
           </div>
         )}
