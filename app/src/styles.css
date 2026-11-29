@@ -1090,35 +1090,207 @@ a {
 
 /* ---------- Download ---------- */
 
-.storage {
+/* Spazio usato: una riga e una barra sottile */
+.dl-space {
   display: grid;
-  gap: 2px;
-  margin-bottom: 20px;
-  padding: 14px;
-  border-radius: 12px;
-  background: var(--surface);
-}
-.storage strong {
-  font-size: 22px;
-  font-weight: 700;
-}
-.storage span {
-  color: var(--dim);
+  gap: 8px;
+  margin: 2px 0 20px;
   font-size: 13px;
+  color: var(--dim);
 }
-.block {
-  margin-bottom: 24px;
+.dl-space strong {
+  font-size: 15px;
+  color: var(--text);
 }
-.block-head {
+/* Striscia dei download in corso; "Dettagli" apre il pannello con la coda */
+.dl-progress {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 4px;
+  gap: 10px;
+  min-height: 52px;
+  margin-bottom: 20px;
+  padding: 0 4px 0 12px;
+  border-radius: 12px;
+  background: #1e2a3a;
+  color: var(--accent);
 }
-.block-head .block-title {
+.dl-progress.is-error {
+  background: var(--surface);
+  color: var(--danger);
+}
+.dl-progress-body {
+  display: grid;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+.dl-progress-body span {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dl-progress-body .bar {
+  height: 3px;
+}
+.dl-progress-more {
+  flex: none;
+  height: 40px;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 700;
+}
+/* Una riga per serie */
+.dl-series {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dl-series-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 76px;
+  border-bottom: 1px solid var(--line);
+}
+.dl-series-row > svg {
+  flex: none;
+  color: var(--faint);
+}
+.dl-cover {
+  flex: none;
+  width: 40px;
+  height: 60px;
+  border-radius: 4px;
+  object-fit: cover;
+  background: var(--surface);
+}
+.dl-series-body {
+  display: grid;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+.dl-series-body strong {
   font-size: 15px;
   font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dl-series-body span {
+  font-size: 12px;
+  color: var(--dim);
+}
+.dl-size {
+  flex: none;
+  font-size: 13px;
+  font-weight: 700;
+}
+/* Dettaglio di una serie */
+.dl-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 6px 0 16px;
+}
+.dl-head-cover {
+  flex: none;
+  width: 56px;
+  height: 84px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: var(--surface);
+}
+.dl-head-body {
+  display: grid;
+  gap: 4px;
+}
+.dl-head-body strong {
+  font-size: 20px;
+  font-weight: 800;
+}
+.dl-head-body span {
+  font-size: 13px;
+  color: var(--dim);
+}
+.dl-head-body a {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+}
+.dl-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.dl-volume {
+  margin-bottom: 14px;
+}
+.dl-volume-title {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--dim);
+}
+.dl-chapters {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dl-chapter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  border-bottom: 1px solid var(--line);
+}
+/* Stato di lettura: anello azzurro da leggere, mezzo pieno iniziato, grigio pieno letto */
+.dl-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+}
+.dl-dot.is-started {
+  background: linear-gradient(90deg, var(--accent) 50%, transparent 50%);
+}
+.dl-dot.is-read {
+  border-color: var(--faint);
+  background: var(--faint);
+}
+.dl-chapter-body {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.dl-chapter-title {
+  font-weight: 600;
+}
+.dl-chapter.is-read .dl-chapter-title {
+  color: var(--dim);
+}
+.dl-chapter-meta {
+  font-size: 12px;
+  color: var(--dim);
+}
+.dl-remove {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -12px;
+  border: 0;
+  background: none;
+  color: var(--faint);
 }
 .rows {
   list-style: none;
