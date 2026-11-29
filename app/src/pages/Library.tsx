@@ -208,7 +208,7 @@ export function Library() {
             return (
               <div className="library-pane">
                 {t === "series" && shelfInfo && (
-                  <button className="filter-chip" onClick={() => setShelf("all")} aria-label={`Togli il filtro ${shelfInfo.label}`}>
+                  <button className="shelf-chip" onClick={() => setShelf("all")} aria-label={`Togli il filtro ${shelfInfo.label}`}>
                     {shelfInfo.label} · {counts.get(shelfInfo.id) ?? 0}
                     <Icon name="close" size={14} />
                   </button>

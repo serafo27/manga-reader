@@ -99,7 +99,7 @@ a {
   inset: auto 0 0 0;
   z-index: 30;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   height: calc(var(--tabbar-h) + var(--safe-b));
   padding-bottom: var(--safe-b);
   background: rgb(20 21 24 / 0.94);
@@ -760,6 +760,126 @@ a {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+/* ---------- Catalogo ---------- */
+
+.library-row.catalog-row {
+  margin-top: 4px;
+}
+.release-filter {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin-bottom: 4px;
+  font-size: 13px;
+  color: var(--dim);
+}
+.release-filter > span:first-child {
+  flex: 1;
+}
+.release-filter input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.release-day-title {
+  margin: 6px 0 2px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--dim);
+}
+.release-day-title::first-letter {
+  text-transform: uppercase;
+}
+.release-list {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.release-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 68px;
+  border-bottom: 1px solid var(--line);
+}
+.release-cover {
+  flex: none;
+  width: 40px;
+  height: 60px;
+  border-radius: 4px;
+  object-fit: cover;
+  background: var(--surface);
+}
+.release-body {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.release-title {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.release-chapter {
+  font-size: 12px;
+  color: var(--dim);
+}
+.release-chapter.is-mine {
+  color: var(--accent);
+  font-weight: 700;
+}
+.release-time {
+  flex: none;
+  font-size: 12px;
+  color: var(--faint);
+}
+.release-note {
+  margin: 16px 0;
+  font-size: 12px;
+  color: var(--faint);
+}
+.genre-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.genre-tile {
+  display: flex;
+  align-items: flex-end;
+  min-height: 72px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface);
+  font-size: 15px;
+  font-weight: 800;
+}
+.chip-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.chip-row .chip {
+  flex: none;
+}
+.chip[aria-checked="true"] {
+  background: var(--text);
+  color: var(--bg);
+  font-weight: 700;
+}
+.az-more {
+  width: 100%;
+  margin-top: 20px;
 }
 .result-count {
   margin: 0 0 12px;
@@ -2493,7 +2613,7 @@ button.settings-row:active {
   font-size: 12px;
   color: var(--dim);
 }
-.filter-chip {
+.shelf-chip {
   display: inline-flex;
   align-items: center;
   gap: 6px;

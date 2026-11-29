@@ -2,6 +2,7 @@ import { HashRouter, Navigate, NavLink, Outlet, Route, Routes, useLocation } fro
 import { Icon } from "./components/Icon";
 import { getConfig } from "./lib/config";
 import { useOnline, useQueue } from "./lib/hooks";
+import { Catalog } from "./pages/Catalog";
 import { Downloads } from "./pages/Downloads";
 import { DownloadSeries } from "./pages/DownloadSeries";
 import { Friends } from "./pages/Friends";
@@ -33,6 +34,10 @@ function Shell() {
           <Icon name="library" />
           <span>Libreria</span>
         </NavLink>
+        <NavLink to="/catalog" className="tab">
+          <Icon name="catalog" />
+          <span>Catalogo</span>
+        </NavLink>
         <NavLink to="/search" className="tab">
           <Icon name="search" />
           <span>Cerca</span>
@@ -63,6 +68,7 @@ export function App() {
         >
           <Route index element={<Library />} />
           <Route path="search" element={<SearchPage />} />
+          <Route path="catalog" element={<Catalog />} />
           <Route path="downloads" element={<Downloads />} />
           <Route path="downloads/:id" element={<DownloadSeries />} />
           <Route path="settings" element={<Settings />} />

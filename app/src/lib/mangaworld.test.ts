@@ -6,6 +6,7 @@ import {
   parseSearch,
   parseSeries,
   parseSeriesLink,
+  parseReleases,
   parseTrending,
 } from "./mangaworld";
 
@@ -175,5 +176,50 @@ describe("parseTrending", () => {
 
   it("segnala se il sito cambia e le classifiche spariscono", () => {
     expect(() => parseTrending(doc("<p>niente</p>"))).toThrow(/classifiche/);
+  });
+});
+
+const RSS = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"><channel>
+  <item>
+    <title>The Siren: Becoming the Villain's Family - Capitolo 75</title>
+    <link>https://www.mangaworld.me/manga/4100/the-siren/read/6b0b5d0bf51f1585190649d9?style=list</link>
+    <pubDate>Sun, 29 Nov 2026 00:00:27 +0100</pubDate>
+    <category>Manhwa</category><category>Fantasy</category><category>Romantico</category>
+    <media:thumbnail url="https://cdn.mangaworld.me/mangas/a.jpg?1"/>
+  </item>
+  <item>
+    <title>Spy x Family - Extra - Vol. 2 - Capitolo 3</title>
+    <link>https://www.mangaworld.me/manga/12/spy-x-family/read/abc</link>
+    <pubDate>Fri, 27 Nov 2026 19:10:28 +0100</pubDate>
+    <category>Manga</category>
+  </item>
+  <item><title>Senza link</title><pubDate>Fri, 27 Nov 2026 19:10:28 +0100</pubDate></item>
+</channel></rss>`;
+
+describe("parseReleases", () => {
+  const xml = new DOMParser().parseFromString(RSS, "application/xml");
+
+  it("legge serie, capitolo, data, copertina, tipo e generi dal feed", () => {
+    const [first] = parseReleases(xml);
+    expect(first).toEqual({
+      seriesId: "4100",
+      slug: "the-siren",
+      seriesTitle: "The Siren: Becoming the Villain's Family",
+      chapterId: "6b0b5d0bf51f1585190649d9",
+      chapterTitle: "Capitolo 75",
+      date: Date.parse("2026-11-28T23:00:27Z"),
+      cover: "https://cdn.mangaworld.me/mangas/a.jpg?1",
+      type: "Manhwa",
+      genres: ["Fantasy", "Romantico"],
+    });
+  });
+
+  it("separa il titolo della serie dal primo pezzo che indica il capitolo e salta le voci senza link", () => {
+    const list = parseReleases(xml);
+    expect(list).toHaveLength(2);
+    expect(list[1].seriesTitle).toBe("Spy x Family");
+    expect(list[1].chapterTitle).toBe("Extra - Vol. 2 - Capitolo 3");
+    expect(list[1].cover).toBe("");
   });
 });

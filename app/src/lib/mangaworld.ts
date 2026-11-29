@@ -1,7 +1,7 @@
 // Tutto quello che sa di MangaWorld: indirizzi e lettura dell'HTML.
 // Se il sito cambia markup o dominio, si corregge solo questo file.
 
-import { fetchDocument } from "./proxy";
+import { fetchDocument, proxyFetch } from "./proxy";
 
 export const MW_BASE = "https://www.mangaworld.me";
 
@@ -227,6 +227,63 @@ export function parseTrending(doc: Document): Trending {
 
 export async function fetchTrending(signal?: AbortSignal): Promise<Trending> {
   return parseTrending(await fetchDocument(`${MW_BASE}/`, signal));
+}
+
+// ---------- Nuove uscite (feed RSS degli ultimi capitoli) ----------
+
+export interface Release {
+  seriesId: string;
+  slug: string;
+  seriesTitle: string;
+  chapterId: string;
+  /** "Capitolo 20", "Vol. 11 - Capitolo 94"… */
+  chapterTitle: string;
+  /** Millisecondi dall'epoca */
+  date: number;
+  cover: string;
+  /** Manga, Manhwa, Manhua… (la prima categoria del feed) */
+  type?: string;
+  genres: string[];
+}
+
+const READ_PATH_RE = /\/manga\/(\d+)\/([^/?#]+)\/read\/([^/?#]+)/;
+
+/** I capitoli più recenti dal feed RSS di MangaWorld, dal più nuovo */
+export function parseReleases(xml: Document): Release[] {
+  const out: Release[] = [];
+  xml.querySelectorAll("item").forEach((item) => {
+    const link = clean(item.querySelector("link")?.textContent);
+    const m = READ_PATH_RE.exec(link);
+    const title = clean(item.querySelector("title")?.textContent);
+    const date = Date.parse(clean(item.querySelector("pubDate")?.textContent));
+    if (!m || !title || Number.isNaN(date)) return;
+    // "Titolo della serie - Capitolo 20": il titolo può contenere a sua volta " - "
+    const cut = title.search(/ - (?:Vol\.|Capitolo|Cap\.|Extra|Oneshot)/i);
+    const seriesTitle = cut > 0 ? title.slice(0, cut) : title;
+    const chapterTitle = cut > 0 ? title.slice(cut + 3) : title;
+    const categories = [...item.querySelectorAll("category")].map((c) => clean(c.textContent)).filter(Boolean);
+    const thumb = [...item.children].find((c) => c.localName === "thumbnail")?.getAttribute("url");
+    out.push({
+      seriesId: m[1],
+      slug: m[2],
+      seriesTitle,
+      chapterId: m[3],
+      chapterTitle,
+      date,
+      cover: absolute(thumb),
+      type: categories[0],
+      genres: categories.slice(1),
+    });
+  });
+  return out;
+}
+
+export async function fetchReleases(signal?: AbortSignal): Promise<Release[]> {
+  const res = await proxyFetch(`${MW_BASE}/rss/chapters.xml`, undefined, signal);
+  const xml = new DOMParser().parseFromString(await res.text(), "application/xml");
+  const releases = parseReleases(xml);
+  if (releases.length === 0) throw new Error("Non ho trovato le ultime uscite di MangaWorld.");
+  return releases;
 }
 
 // ---------- Serie ----------
