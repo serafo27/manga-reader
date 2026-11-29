@@ -127,7 +127,7 @@ export function Library() {
       {showWelcome && <Welcome libraryIds={libraryIds} />}
 
       {(data.length > 0 || (bookmarks?.length ?? 0) > 0) && (
-        <div className="library-row" style={showWelcome ? { marginTop: 24 } : undefined}>
+        <div className={`library-row${searching && tab === "series" ? " is-searching" : ""}`} style={showWelcome ? { marginTop: 24 } : undefined}>
           {searching && tab === "series" ? (
             <>
               <label className="library-search">
@@ -148,7 +148,7 @@ export function Library() {
             </>
           ) : (
             <>
-              <div className="segmented" role="tablist" aria-label="Libreria">
+              <div className="library-tabs" role="tablist" aria-label="Libreria">
                 <button role="tab" aria-selected={tab === "series"} onClick={() => setTab("series")}>
                   Serie{data.length ? ` (${data.length})` : ""}
                 </button>
@@ -160,13 +160,13 @@ export function Library() {
                 </button>
               </div>
               {tab === "series" && manyShelves && (
-                <button className="icon-btn" onClick={() => setSearching(true)} aria-label="Cerca nella libreria">
+                <button className="library-row-btn" onClick={() => setSearching(true)} aria-label="Cerca nella libreria">
                   <Icon name="search" size={20} />
                 </button>
               )}
               {tab === "series" && data.length > 0 && (
                 <button
-                  className={`icon-btn filter-btn${shelf !== "all" ? " is-on" : ""}`}
+                  className={`library-row-btn${shelf !== "all" ? " is-on" : ""}`}
                   onClick={() => setOptions(true)}
                   aria-label="Scaffale, ordine e vista"
                 >
@@ -183,6 +183,12 @@ export function Library() {
           {shelfInfo.label} · {counts.get(shelfInfo.id) ?? 0}
           <Icon name="close" size={14} />
         </button>
+      )}
+
+      {tab === "series" && query && visible.length > 0 && (
+        <span className="library-count">
+          {visible.length} {visible.length === 1 ? "risultato" : "risultati"} in Serie
+        </span>
       )}
 
       {tab === "bookmarks" ? (
