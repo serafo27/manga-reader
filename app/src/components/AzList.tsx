@@ -64,6 +64,22 @@ function saveJump(filter: string, letter: string, page: number) {
   }
 }
 
+/** Pagina dove probabilmente sta la lettera, senza chiedere niente al sito: per mostrare subito quel punto */
+function estimatePage(type: string, status: string, letter: string, totalPages: number): number {
+  const filter = `${type}|${status}`;
+  const saved = savedJump(filter, letter);
+  if (saved && saved <= totalPages) return saved;
+  let lo = 1;
+  let hi = totalPages;
+  for (const [page, last] of lastLetters.get(filter) ?? []) {
+    if (rank(last) < rank(letter)) lo = Math.max(lo, page + 1);
+    else hi = Math.min(hi, page);
+  }
+  // In proporzione alla posizione della lettera nell'alfabeto, dentro i limiti già noti
+  const guess = Math.round(1 + (totalPages - 1) * (rank(letter) / (LETTERS.length - 1)));
+  return Math.max(Math.min(lo, hi), Math.min(Math.max(lo, hi), guess));
+}
+
 /** Prima pagina che arriva alla lettera cercata: ricerca binaria sulle pagine ordinate */
 async function pageForLetter(type: string, status: string, letter: string, totalPages: number): Promise<number> {
   const filter = `${type}|${status}`;
@@ -249,11 +265,12 @@ export function AzList({
 
   // Carica le pagine delle righe vicine allo schermo che mancano
   useEffect(() => {
-    if (!meta || error) return;
+    // Durante un salto il punto stimato mostra solo segnaposto: niente richieste inutili
+    if (!meta || error || jumping) return;
     const from = Math.floor(first / per) + 1;
     const to = Math.min(meta.totalPages, Math.floor(last / per) + 1);
     for (let p = from; p <= to; p++) if (!pages.has(p)) fetchPage(p);
-  }, [first, last, meta, per, pages, error, fetchPage]);
+  }, [first, last, meta, per, pages, error, fetchPage, jumping]);
 
   // Le righe sopra lo schermo che cambiano altezza (intestazioni arrivate dopo) non devono far saltare la vista
   const anchor = useRef<{ index: number; top: number } | null>(null);
@@ -290,6 +307,14 @@ export function AzList({
     if (!meta) return;
     setJumping(letter);
     setActive(letter);
+    // Subito nel punto stimato, con le righe segnaposto; poi si corregge quando la pagina arriva
+    const el = listRef.current;
+    const estimate = estimatePage(type, status, letter, meta.totalPages);
+    if (el && !pages.has(estimate)) {
+      const idx = Math.min(n - 1, (estimate - 1) * per);
+      window.scrollTo(0, Math.max(0, window.scrollY + el.getBoundingClientRect().top + tops[idx] - stickyBottom()));
+      anchor.current = null;
+    }
     try {
       const page = await pageForLetter(type, status, letter, meta.totalPages);
       const { items } = await loadPage(type, status, page);
@@ -379,9 +404,10 @@ export function AzList({
       </div>
 
       {jumping && !scrub && (
-        <span className="visually-hidden" role="status">
-          Cerco la lettera {jumping}
-        </span>
+        <div className="az-seeking" role="status">
+          <span className="az-spinner" aria-hidden="true" />
+          Cerco la {jumping}…
+        </div>
       )}
 
       <nav
