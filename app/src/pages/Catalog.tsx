@@ -1,12 +1,14 @@
 // Catalogo: nuove uscite (feed di MangaWorld), classifiche, generi e tutte le serie dalla A alla Z
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { SeriesCard } from "../components/SeriesCard";
+import { AzList } from "../components/AzList";
+import { Icon } from "../components/Icon";
+import { OptionsSheet } from "../components/OptionsSheet";
 import { SwipePager } from "../components/SwipePager";
 import { TrendingSection } from "../components/Trending";
 import { librarySeries } from "../lib/db";
 import { useAsync, useDb } from "../lib/hooks";
-import { chapterNumber, fetchReleases, GENRES, searchArchive, TYPES, type Release, type SeriesSummary } from "../lib/mangaworld";
+import { chapterNumber, fetchReleases, GENRES, STATUSES, TYPES, type Release } from "../lib/mangaworld";
 
 type Tab = "releases" | "trending" | "genres" | "az";
 const TABS: { id: Tab; label: string }[] = [
@@ -18,6 +20,7 @@ const TABS: { id: Tab; label: string }[] = [
 
 // La scheda scelta resta finché l'app è aperta
 let lastTab: Tab = "releases";
+let lastAz = { type: "", status: "" };
 
 export function Catalog() {
   const [tab, setTabState] = useState<Tab>(lastTab);
@@ -26,11 +29,30 @@ export function Catalog() {
     setTabState(t);
   };
   const index = TABS.findIndex((t) => t.id === tab);
+  // Filtri della scheda A–Z: restano finché l'app è aperta
+  const [az, setAzState] = useState(lastAz);
+  const setAz = (next: typeof lastAz) => {
+    lastAz = next;
+    setAzState(next);
+  };
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const azSummary = [TYPES.find((t) => t.id === az.type && t.id), STATUSES.find((t) => t.id === az.status && t.id)]
+    .filter((x) => !!x)
+    .map((x) => x!.label);
 
   return (
     <div className="page">
       <header className="topbar">
-        <h1 className="topbar-title">Catalogo</h1>
+        <h1 className="topbar-title catalog-title">Catalogo</h1>
+        {tab === "az" && (
+          <button
+            className={`icon-btn catalog-filter${az.type || az.status ? " is-on" : ""}`}
+            onClick={() => setFiltersOpen(true)}
+            aria-label="Filtri"
+          >
+            <Icon name="filter" size={20} />
+          </button>
+        )}
       </header>
 
       <div className="library-row catalog-row">
@@ -56,11 +78,22 @@ export function Catalog() {
             ) : TABS[i].id === "genres" ? (
               <Genres />
             ) : (
-              <AllSeries />
+              <AzList type={az.type} status={az.status} summary={azSummary} />
             )}
           </div>
         )}
       />
+
+      {filtersOpen && (
+        <OptionsSheet
+          title="Filtri"
+          onClose={() => setFiltersOpen(false)}
+          groups={[
+            { title: "Tipo", value: az.type, choices: TYPES, onPick: (id) => setAz({ ...az, type: id }) },
+            { title: "Stato", value: az.status, choices: STATUSES, onPick: (id) => setAz({ ...az, status: id }) },
+          ]}
+        />
+      )}
     </div>
   );
 }
@@ -201,95 +234,5 @@ function Genres() {
         </Link>
       ))}
     </div>
-  );
-}
-
-// ---------- A–Z ----------
-
-const azCache = new Map<string, Promise<{ items: SeriesSummary[]; totalPages: number; total?: number }>>();
-function loadAz(type: string, page: number) {
-  const key = `${type}|${page}`;
-  let hit = azCache.get(key);
-  if (!hit) {
-    hit = searchArchive({ sort: "a-z", ...(type ? { type } : {}) }, page);
-    hit.catch(() => azCache.delete(key));
-    azCache.set(key, hit);
-  }
-  return hit;
-}
-
-function AllSeries() {
-  const [type, setType] = useState("");
-  const [pages, setPages] = useState(1);
-  const [items, setItems] = useState<SeriesSummary[]>([]);
-  const [info, setInfo] = useState<{ totalPages: number; total?: number }>();
-  const [error, setError] = useState<string>();
-  const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    setItems([]);
-    setPages(1);
-    setInfo(undefined);
-  }, [type]);
-
-  useEffect(() => {
-    let alive = true;
-    setLoading(true);
-    setError(undefined);
-    Promise.all(Array.from({ length: pages }, (_, i) => loadAz(type, i + 1))).then(
-      (results) => {
-        if (!alive) return;
-        // Una serie può comparire in due pagine se il catalogo cambia nel frattempo
-        const seen = new Set<string>();
-        setItems(results.flatMap((r) => r.items).filter((s) => !seen.has(s.id) && !!seen.add(s.id)));
-        setInfo({ totalPages: results[0].totalPages, total: results[0].total });
-        setLoading(false);
-      },
-      (e: Error) => {
-        if (!alive) return;
-        setError(e.message);
-        setLoading(false);
-      },
-    );
-    return () => {
-      alive = false;
-    };
-  }, [type, pages]);
-
-  return (
-    <>
-      <div className="chip-row" role="radiogroup" aria-label="Tipo">
-        {TYPES.map((t) => (
-          <button key={t.id} className="chip" role="radio" aria-checked={type === t.id} onClick={() => setType(t.id)}>
-            {t.label}
-          </button>
-        ))}
-      </div>
-      {info?.total !== undefined && <p className="result-count">{info.total} serie</p>}
-      <div className="grid">
-        {items.map((s) => (
-          <SeriesCard
-            key={s.id}
-            id={s.id}
-            slug={s.slug}
-            title={s.title}
-            cover={s.cover}
-            meta={[s.type, s.status?.toLowerCase()].filter(Boolean).join(", ")}
-          />
-        ))}
-      </div>
-      {error ? (
-        <p className="notice notice-error">{error}</p>
-      ) : loading ? (
-        <p className="notice">Carico…</p>
-      ) : (
-        info &&
-        pages < info.totalPages && (
-          <button className="btn az-more" onClick={() => setPages((p) => p + 1)}>
-            Carica altre serie
-          </button>
-        )
-      )}
-    </>
   );
 }

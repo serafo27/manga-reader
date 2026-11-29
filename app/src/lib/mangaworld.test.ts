@@ -22,6 +22,10 @@ const SEARCH = `
       <div class="card-tags"><a class="tag" href="#">Manga</a><a class="status" href="#">In pausa</a>
         <span class="rating-chip"><strong>9.26</strong></span></div>
       <h3 class="card-title"><a href="https://www.mangaworld.me/manga/2144/hunter-x-hunter">Hunter x Hunter</a></h3>
+      <dl class="fact-list">
+        <div><dt>Autore:</dt><dd><a href="#">TOGASHI Yoshihiro</a></dd></div>
+        <div><dt>Generi:</dt><dd><a href="#">Avventura</a>, <a href="#">Azione</a>, <a href="#">Shounen</a></dd></div>
+      </dl>
     </div>
   </article>
   <article class="card archive-card">
@@ -77,6 +81,7 @@ describe("parseSearch", () => {
         type: "Manga",
         status: "In pausa",
         rating: "9.26",
+        genres: ["Avventura", "Azione", "Shounen"],
       },
       { id: "1940", slug: "the-first-hunter", title: "The First Hunter", cover: "https://www.mangaworld.me/mangas/b.jpg" },
     ]);

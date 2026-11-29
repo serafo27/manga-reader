@@ -862,24 +862,129 @@ a {
   font-size: 15px;
   font-weight: 800;
 }
-.chip-row {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 14px;
-  overflow-x: auto;
-  scrollbar-width: none;
+/* Titolo e filtri come nel mockup C */
+.topbar-title.catalog-title {
+  font-size: 22px;
+  font-weight: 800;
 }
-.chip-row .chip {
-  flex: none;
+.catalog-filter {
+  position: relative;
 }
-.chip[aria-checked="true"] {
-  background: var(--text);
-  color: var(--bg);
+.catalog-filter.is-on {
+  color: var(--accent);
+}
+.catalog-filter.is-on::after {
+  content: "";
+  position: absolute;
+  top: 11px;
+  right: 10px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--bg);
+}
+/* A–Z: elenco per lettera con l'alfabeto fisso a destra */
+.az {
+  padding-right: 22px;
+}
+.az-summary {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--dim);
+}
+.az-prev {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 13px;
   font-weight: 700;
 }
-.az-more {
-  width: 100%;
-  margin-top: 20px;
+.az-letter {
+  margin: 0;
+  padding: 10px 0 4px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--accent);
+  /* Saltando a una lettera, l'intestazione si ferma sotto la riga delle schede */
+  scroll-margin-top: calc(var(--safe-t) + 50px);
+}
+.az-rows {
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+}
+.az-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  border-bottom: 1px solid var(--line);
+}
+.az-cover {
+  flex: none;
+  width: 36px;
+  height: 54px;
+  border-radius: 4px;
+  object-fit: cover;
+  background: var(--surface);
+}
+.az-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex-grow: 1;
+  min-width: 0;
+}
+.az-body strong {
+  font-size: 14px;
+  font-weight: 700;
+}
+.az-body span {
+  font-size: 12px;
+  color: var(--dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.az-mine {
+  flex: none;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
+}
+.az-index {
+  position: fixed;
+  right: max(2px, calc((100vw - 760px) / 2 + 2px));
+  top: calc(var(--safe-t) + 128px);
+  bottom: calc(var(--tabbar-h) + var(--safe-b) + 16px);
+  z-index: 15;
+  width: 22px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  touch-action: none;
+  user-select: none;
+}
+.az-index button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--dim);
+}
+.az-index button.is-active {
+  color: var(--accent);
 }
 .result-count {
   margin: 0 0 12px;

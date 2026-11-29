@@ -13,6 +13,8 @@ export interface SeriesSummary {
   type?: string;
   status?: string;
   rating?: string;
+  /** Generi, quando la pagina li elenca (le schede dell'archivio sì) */
+  genres?: string[];
 }
 
 export interface SearchResult {
@@ -90,6 +92,16 @@ export function chapterNumber(title: string): number | null {
 
 // ---------- Ricerca ----------
 
+/** Le voci di una riga "Generi:" (o simile) nell'elenco dei dati di una scheda */
+function factLinks(card: Element, label: string): string[] | undefined {
+  for (const row of card.querySelectorAll(".fact-list > div")) {
+    if (!clean(row.querySelector("dt")?.textContent).startsWith(label)) continue;
+    const values = [...row.querySelectorAll("dd a")].map((a) => clean(a.textContent)).filter(Boolean);
+    return values.length ? values : undefined;
+  }
+  return undefined;
+}
+
 export function parseSearch(doc: Document, page: number): SearchResult {
   const items: SeriesSummary[] = [];
   doc.querySelectorAll("article.archive-card").forEach((card) => {
@@ -103,6 +115,7 @@ export function parseSearch(doc: Document, page: number): SearchResult {
       type: clean(card.querySelector(".card-tags .tag")?.textContent) || undefined,
       status: clean(card.querySelector(".card-tags .status")?.textContent) || undefined,
       rating: clean(card.querySelector(".rating-chip strong")?.textContent) || undefined,
+      genres: factLinks(card, "Generi"),
     });
   });
 
