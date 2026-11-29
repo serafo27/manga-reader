@@ -3,6 +3,7 @@ import { Icon } from "./components/Icon";
 import { getConfig } from "./lib/config";
 import { useOnline, useQueue } from "./lib/hooks";
 import { Catalog } from "./pages/Catalog";
+import { CollectionPage, CollectionsPage } from "./pages/Collections";
 import { Downloads } from "./pages/Downloads";
 import { DownloadSeries } from "./pages/DownloadSeries";
 import { Friends } from "./pages/Friends";
@@ -69,6 +70,8 @@ export function App() {
           <Route index element={<Library />} />
           <Route path="search" element={<SearchPage />} />
           <Route path="catalog" element={<Catalog />} />
+          <Route path="catalog/collections" element={<CollectionsPage />} />
+          <Route path="catalog/collections/:slug" element={<CollectionPage />} />
           <Route path="downloads" element={<Downloads />} />
           <Route path="downloads/:id" element={<DownloadSeries />} />
           <Route path="settings" element={<Settings />} />

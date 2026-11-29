@@ -6,6 +6,10 @@ import {
   parseSearch,
   parseSeries,
   parseSeriesLink,
+  parseCollection,
+  parseCollectionCards,
+  parseHotChapters,
+  parseLatest,
   parseReleases,
   parseTrending,
 } from "./mangaworld";
@@ -226,5 +230,83 @@ describe("parseReleases", () => {
     expect(list[1].seriesTitle).toBe("Spy x Family");
     expect(list[1].chapterTitle).toBe("Extra - Vol. 2 - Capitolo 3");
     expect(list[1].cover).toBe("");
+  });
+});
+
+// Frammenti della homepage e delle raccolte (novembre 2026)
+const HOME_PARTS = `
+<article class="slide"><div class="slide-head"><p class="eyebrow"><span class="rank-pill">#01</span></p>
+  <h3 class="slide-title"><a href="https://www.mangaworld.me/manga/1708/one-piece">One Piece</a></h3>
+  <p class="slide-chapter"><span class="bar"></span>Capitolo 29</p><p class="slide-meta"><span>Manga</span><span>In corso</span></p></div>
+  <ul class="hero-chips"><li><a href="#">Azione</a></li><li><a href="#">Avventura</a></li></ul>
+  <span class="views"><strong>4,2 mila</strong> letture oggi</span><span class="rating-chip"><strong>9.34</strong></span>
+  <a class="slide-cover" href="#"><img src="https://cdn.mangaworld.me/mangas/op.jpg"></a></article>
+<section class="collection-row"><a class="poster collection-card" href="https://www.mangaworld.me/collections/per-chi-inizia">
+  <span class="collection-covers"><img src="/mangas/a.jpg"><img src="/mangas/b.jpg"></span>
+  <span class="poster-info"><span class="poster-title">Per chi inizia</span><span class="poster-meta">12 manga · I titoli da cui partire.</span></span></a></section>
+<div id="latest-grid"><article class="card"><a class="card-cover" href="#"><img src="/mangas/c.png"></a>
+  <div class="card-tags"><span class="tag">Manhwa</span></div>
+  <h3 class="card-title"><a href="https://www.mangaworld.me/manga/2679/lee">Lee</a></h3>
+  <ul class="ch-list">
+    <li><a class="ch" href="https://www.mangaworld.me/manga/2679/lee/read/c141?style=list" title="Capitolo 141"><span class="badge-new">Nuovo</span></a></li>
+    <li><a class="ch" href="https://www.mangaworld.me/manga/2679/lee/read/c140" title="Vol. 2 - Capitolo 140"><time class="ch-date" datetime="2026-09-05T17:32:18+02:00">05 set</time></a></li>
+  </ul></article></div>`;
+
+const COLLECTION = `<h1 class="page-title">Per chi inizia</h1><p class="page-lead">I titoli da cui partire.</p>
+<p class="collection-intro">Non sai da dove cominciare?</p>
+<div class="poster-grid collection-list"><a class="poster" href="https://www.mangaworld.me/manga/1708/one-piece"><img src="/mangas/op.jpg">
+  <span class="rating-chip"><strong>9.35</strong></span><span class="poster-info"><span class="poster-title">One Piece</span><span class="poster-meta">Manga · 1997</span></span></a></div>
+<section class="collection-more"><a class="poster collection-card" href="/collections/storie-cupe"><span class="poster-title">Storie cupe</span><span class="poster-meta">12 manga · Opere dure.</span></a></section>`;
+
+describe("homepage", () => {
+  const d = doc(HOME_PARTS);
+
+  it("legge i capitoli di tendenza", () => {
+    expect(parseHotChapters(d)).toEqual([
+      {
+        id: "1708",
+        slug: "one-piece",
+        title: "One Piece",
+        cover: "https://cdn.mangaworld.me/mangas/op.jpg",
+        rank: 1,
+        chapterTitle: "Capitolo 29",
+        type: "Manga",
+        genres: ["Azione", "Avventura"],
+        views: "4,2 mila",
+        rating: "9.34",
+      },
+    ]);
+  });
+
+  it("legge le schede delle raccolte", () => {
+    expect(parseCollectionCards(d)).toEqual([
+      {
+        slug: "per-chi-inizia",
+        title: "Per chi inizia",
+        count: 12,
+        description: "I titoli da cui partire.",
+        covers: ["https://www.mangaworld.me/mangas/a.jpg", "https://www.mangaworld.me/mangas/b.jpg"],
+      },
+    ]);
+  });
+
+  it("legge gli ultimi capitoli: data quando c'è, niente data per quelli solo 'Nuovo'", () => {
+    const [card] = parseLatest(d);
+    expect(card).toMatchObject({ seriesId: "2679", slug: "lee", title: "Lee", type: "Manhwa", cover: "https://www.mangaworld.me/mangas/c.png" });
+    expect(card.chapters).toEqual([
+      { id: "c141", title: "Capitolo 141", date: undefined },
+      { id: "c140", title: "Vol. 2 - Capitolo 140", date: Date.parse("2026-09-05T15:32:18Z") },
+    ]);
+  });
+});
+
+describe("parseCollection", () => {
+  it("legge titolo, testi, serie e altre raccolte", () => {
+    const c = parseCollection(doc(COLLECTION), "per-chi-inizia");
+    expect([c.title, c.lead, c.intro]).toEqual(["Per chi inizia", "I titoli da cui partire.", "Non sai da dove cominciare?"]);
+    expect(c.items).toEqual([
+      { id: "1708", slug: "one-piece", title: "One Piece", cover: "https://www.mangaworld.me/mangas/op.jpg", type: "Manga", year: "1997", rating: "9.35" },
+    ]);
+    expect(c.more.map((m) => m.slug)).toEqual(["storie-cupe"]);
   });
 });

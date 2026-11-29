@@ -2,7 +2,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useAsync } from "../lib/hooks";
-import { fetchTrending, type Trending, type TrendPeriod } from "../lib/mangaworld";
+import { loadHome } from "../lib/home";
+import { type Trending, type TrendPeriod } from "../lib/mangaworld";
 
 const PERIODS: { id: TrendPeriod; label: string }[] = [
   { id: "day", label: "Oggi" },
@@ -10,14 +11,9 @@ const PERIODS: { id: TrendPeriod; label: string }[] = [
   { id: "total", label: "Sempre" },
 ];
 
-// Una sola richiesta finché l'app è aperta; se fallisce si riprova alla prossima apertura della pagina
-let cached: Promise<Trending> | null = null;
+// La homepage si scarica una volta per classifiche, tendenza e raccolte (lib/home)
 export function loadTrending(): Promise<Trending> {
-  cached ??= fetchTrending().catch((e: Error) => {
-    cached = null;
-    throw e;
-  });
-  return cached;
+  return loadHome().then((h) => h.trending);
 }
 
 export function TrendingSection() {

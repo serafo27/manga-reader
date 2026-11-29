@@ -242,6 +242,194 @@ export async function fetchTrending(signal?: AbortSignal): Promise<Trending> {
   return parseTrending(await fetchDocument(`${MW_BASE}/`, signal));
 }
 
+// ---------- Capitoli di tendenza (carosello della homepage) ----------
+
+export interface HotChapter {
+  id: string;
+  slug: string;
+  title: string;
+  cover: string;
+  /** Posizione nel carosello, da 1 */
+  rank: number;
+  /** "Capitolo 29" */
+  chapterTitle: string;
+  type?: string;
+  genres: string[];
+  /** Letture di oggi come le scrive il sito, es. "4,2 mila" */
+  views?: string;
+  rating?: string;
+}
+
+export function parseHotChapters(doc: Document): HotChapter[] {
+  const out: HotChapter[] = [];
+  doc.querySelectorAll("article.slide").forEach((slide) => {
+    const link = slide.querySelector<HTMLAnchorElement>(".slide-title a");
+    const ids = parseSeriesLink(link?.getAttribute("href") ?? "");
+    if (!link || !ids) return;
+    const rank = Number(/\d+/.exec(clean(slide.querySelector(".rank-pill")?.textContent))?.[0]) || out.length + 1;
+    out.push({
+      ...ids,
+      title: clean(link.textContent),
+      cover: absolute(slide.querySelector(".slide-cover img")?.getAttribute("src")),
+      rank,
+      chapterTitle: clean(slide.querySelector(".slide-chapter")?.textContent),
+      type: clean(slide.querySelector(".slide-meta span")?.textContent) || undefined,
+      genres: [...slide.querySelectorAll(".hero-chips a")].map((a) => clean(a.textContent)).filter(Boolean),
+      views: clean(slide.querySelector(".views strong")?.textContent) || undefined,
+      rating: clean(slide.querySelector(".rating-chip strong")?.textContent) || undefined,
+    });
+  });
+  return out;
+}
+
+// ---------- Raccolte (liste a tema del sito) ----------
+
+export interface CollectionCard {
+  slug: string;
+  title: string;
+  /** Quante serie contiene, quando il sito lo dice */
+  count?: number;
+  description: string;
+  covers: string[];
+}
+
+export interface Collection {
+  slug: string;
+  title: string;
+  lead: string;
+  intro: string;
+  items: (SeriesSummary & { year?: string })[];
+  more: CollectionCard[];
+}
+
+const COLLECTION_RE = /\/collections\/([^/?#]+)/;
+
+/** Le schede delle raccolte in un pezzo di pagina (homepage, elenco delle raccolte, "Altre raccolte") */
+export function parseCollectionCards(root: ParentNode): CollectionCard[] {
+  const out: CollectionCard[] = [];
+  root.querySelectorAll<HTMLAnchorElement>("a.collection-card").forEach((a) => {
+    const slug = COLLECTION_RE.exec(a.getAttribute("href") ?? "")?.[1];
+    const title = clean(a.querySelector(".poster-title")?.textContent);
+    if (!slug || !title || out.some((c) => c.slug === slug)) return;
+    // "12 manga · I titoli da cui partire…"
+    const meta = clean(a.querySelector(".poster-meta")?.textContent);
+    const m = /^(\d+)\s+\S+\s*·\s*(.*)$/.exec(meta);
+    out.push({
+      slug,
+      title,
+      count: m ? Number(m[1]) : undefined,
+      description: m ? m[2] : meta,
+      covers: [...a.querySelectorAll(".collection-covers img")].map((img) => absolute(img.getAttribute("src"))).filter(Boolean),
+    });
+  });
+  return out;
+}
+
+export function parseCollection(doc: Document, slug: string): Collection {
+  const title = clean(doc.querySelector("h1")?.textContent);
+  if (!title) throw new Error("Non ho trovato la raccolta su MangaWorld.");
+  const items: Collection["items"] = [];
+  doc.querySelectorAll<HTMLAnchorElement>(".collection-list a.poster").forEach((a) => {
+    const ids = parseSeriesLink(a.getAttribute("href") ?? "");
+    const name = clean(a.querySelector(".poster-title")?.textContent);
+    if (!ids || !name) return;
+    const [type, year] = clean(a.querySelector(".poster-meta")?.textContent).split(" · ");
+    items.push({
+      ...ids,
+      title: name,
+      cover: absolute(a.querySelector("img")?.getAttribute("src")),
+      type: type || undefined,
+      year: year || undefined,
+      rating: clean(a.querySelector(".rating-chip strong")?.textContent) || undefined,
+    });
+  });
+  const more = doc.querySelector(".collection-more");
+  return {
+    slug,
+    title,
+    lead: clean(doc.querySelector(".page-lead")?.textContent),
+    intro: clean(doc.querySelector(".collection-intro")?.textContent),
+    items,
+    more: more ? parseCollectionCards(more) : [],
+  };
+}
+
+export async function fetchCollections(signal?: AbortSignal): Promise<CollectionCard[]> {
+  const cards = parseCollectionCards(await fetchDocument(`${MW_BASE}/collections`, signal));
+  if (cards.length === 0) throw new Error("Non ho trovato le raccolte su MangaWorld.");
+  return cards;
+}
+
+export async function fetchCollection(slug: string, signal?: AbortSignal): Promise<Collection> {
+  return parseCollection(await fetchDocument(`${MW_BASE}/collections/${encodeURIComponent(slug)}`, signal), slug);
+}
+
+// ---------- Homepage: tutto quello che serve al Catalogo, in una richiesta ----------
+
+export interface Home {
+  trending: Trending;
+  hot: HotChapter[];
+  collections: CollectionCard[];
+  /** Serie aggiornate di recente (pagina 1 degli ultimi capitoli) */
+  latest: LatestCard[];
+}
+
+export function parseHome(doc: Document): Home {
+  const rail = doc.querySelector(".collection-row");
+  return {
+    trending: parseTrending(doc),
+    hot: parseHotChapters(doc),
+    collections: rail ? parseCollectionCards(rail) : [],
+    latest: parseLatest(doc),
+  };
+}
+
+export async function fetchHome(signal?: AbortSignal): Promise<Home> {
+  return parseHome(await fetchDocument(`${MW_BASE}/`, signal));
+}
+
+// ---------- Ultimi capitoli aggiunti (homepage, pagine ?page=N) ----------
+
+export interface LatestCard {
+  seriesId: string;
+  slug: string;
+  title: string;
+  cover: string;
+  type?: string;
+  /** Dal più recente; date in ms, assente per i capitoli segnati solo "Nuovo" */
+  chapters: { id: string; title: string; date?: number }[];
+}
+
+/** Una pagina dell'elenco "Ultimi capitoli aggiunti": ogni scheda è una serie con i suoi ultimi capitoli */
+export function parseLatest(doc: Document): LatestCard[] {
+  const out: LatestCard[] = [];
+  doc.querySelectorAll("#latest-grid article.card").forEach((card) => {
+    const link = card.querySelector<HTMLAnchorElement>(".card-title a");
+    const ids = parseSeriesLink(link?.getAttribute("href") ?? "");
+    if (!link || !ids) return;
+    const chapters: LatestCard["chapters"] = [];
+    card.querySelectorAll<HTMLAnchorElement>(".ch-list a.ch").forEach((a) => {
+      const id = READ_PATH_RE.exec(a.getAttribute("href") ?? "")?.[3];
+      if (!id) return;
+      const when = Date.parse(a.querySelector("time")?.getAttribute("datetime") ?? "");
+      chapters.push({ id, title: clean(a.getAttribute("title")) || clean(a.querySelector(".ch-name")?.textContent), date: Number.isNaN(when) ? undefined : when });
+    });
+    out.push({
+      seriesId: ids.id,
+      slug: ids.slug,
+      title: clean(link.textContent),
+      cover: absolute(card.querySelector(".card-cover img")?.getAttribute("src")),
+      type: clean(card.querySelector(".card-tags .tag")?.textContent) || undefined,
+      chapters,
+    });
+  });
+  return out;
+}
+
+export async function fetchLatestPage(page: number, signal?: AbortSignal): Promise<LatestCard[]> {
+  return parseLatest(await fetchDocument(`${MW_BASE}/${page > 1 ? `?page=${page}` : ""}`, signal));
+}
+
 // ---------- Nuove uscite (feed RSS degli ultimi capitoli) ----------
 
 export interface Release {
