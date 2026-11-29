@@ -94,6 +94,20 @@ function rowMeta(s: SeriesSummary): string {
   return [what, s.status].filter(Boolean).join(" · ");
 }
 
+/** Lente sull'alfabeto: la lettera premuta e le vicine crescono e si spostano verso il centro dello schermo */
+const LENS: { size: number; dx: number; weight: number; color: string }[] = [
+  { size: 34, dx: -46, weight: 800, color: "var(--accent)" },
+  { size: 20, dx: -26, weight: 800, color: "var(--text)" },
+  { size: 15, dx: -12, weight: 700, color: "var(--text)" },
+  { size: 12, dx: -4, weight: 700, color: "var(--dim)" },
+];
+function lensStyle(distance: number) {
+  const lens = LENS[distance];
+  if (!lens) return undefined;
+  // scale invece di font-size: le lettere crescono senza spostare le altre
+  return { transform: `translateX(${lens.dx}px) scale(${lens.size / 10})`, fontWeight: lens.weight, color: lens.color };
+}
+
 export function AzList({
   type,
   status,
@@ -268,7 +282,9 @@ export function AzList({
   };
 
   const shown = scrub ?? jumping ?? active;
-  const bubble = scrub ?? jumping;
+  // Lettera sotto il dito (o del salto in corso): l'alfabeto le fa da lente
+  const focus = scrub ?? jumping;
+  const focusIndex = focus ? LETTERS.indexOf(focus) : -1;
   const line = [...summary, info?.total !== undefined ? `${thousands(info.total)} serie` : ""].filter(Boolean).join(" · ");
 
   return (
@@ -327,15 +343,14 @@ export function AzList({
       ) : null}
       <div ref={sentinel} aria-hidden="true" />
 
-      {bubble && (
-        <div className="az-bubble" role="status" aria-live="polite">
-          <strong>{bubble}</strong>
-          {jumping && !scrub && <span>Cerco…</span>}
-        </div>
+      {jumping && !scrub && (
+        <span className="visually-hidden" role="status">
+          Cerco la lettera {jumping}
+        </span>
       )}
 
       <nav
-        className="az-index"
+        className={`az-index${focus ? " is-pressed" : ""}`}
         aria-label="Vai alla lettera"
         ref={indexRef}
         onPointerDown={onIndexDown}
@@ -343,10 +358,11 @@ export function AzList({
         onPointerUp={onIndexUp}
         onPointerCancel={() => setScrub(undefined)}
       >
-        {LETTERS.map((l) => (
+        {LETTERS.map((l, i) => (
           <button
             key={l}
             className={l === shown ? "is-active" : undefined}
+            style={focus ? lensStyle(Math.abs(i - focusIndex)) : undefined}
             aria-current={l === active ? "true" : undefined}
             onClick={(e) => e.detail === 0 && void jump(l)}
           >
