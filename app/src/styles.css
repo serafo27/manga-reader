@@ -2266,6 +2266,34 @@ button.settings-row:active {
   font: inherit;
   font-weight: 700;
 }
+/* Contenuto della sezione: si cambia anche con lo swipe; occupa il resto dello schermo */
+.library-pane {
+  min-height: 60vh;
+}
+.library-pane.enter-right {
+  animation: pane-in-right 0.22s ease-out;
+}
+.library-pane.enter-left {
+  animation: pane-in-left 0.22s ease-out;
+}
+@keyframes pane-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+@keyframes pane-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .library-pane.enter-right,
+  .library-pane.enter-left {
+    animation: none;
+  }
+}
 .library-count {
   display: block;
   margin-bottom: 10px;
