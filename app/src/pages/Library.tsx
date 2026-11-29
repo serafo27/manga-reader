@@ -12,6 +12,7 @@ import { matchesQuery, SHELVES, shelfOf, SORTS, sortSeries, type LibrarySort, ty
 import { allBookmarks, allProgress, librarySeries, type ProgressRecord, type SeriesRecord } from "../lib/db";
 import { checkForUpdates } from "../lib/updates";
 import { useDb } from "../lib/hooks";
+import { oneOf, readSession, writeSession } from "../lib/session";
 import { allChapters, type Series } from "../lib/mangaworld";
 import { BookmarkList } from "./Series";
 
@@ -47,7 +48,12 @@ const ROW_GAP = 14;
 const SEARCH_FROM = 6;
 
 export function Library() {
-  const [tab, setTab] = useState<Tab>("series");
+  // La scheda resta anche aggiornando la pagina
+  const [tab, setTabState] = useState<Tab>(() => readSession("libraryTab", "series", oneOf(TABS)));
+  const setTab = (t: Tab) => {
+    writeSession("libraryTab", t);
+    setTabState(t);
+  };
   const [shelf, setShelf] = useState<Shelf | "all">("all");
   const [sort, setSort] = useState<LibrarySort>(getLibrarySort);
   const [query, setQuery] = useState("");

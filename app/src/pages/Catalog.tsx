@@ -8,6 +8,7 @@ import { SwipePager } from "../components/SwipePager";
 import { TrendingSection } from "../components/Trending";
 import { librarySeries } from "../lib/db";
 import { useAsync, useDb } from "../lib/hooks";
+import { oneOf, readSession, writeSession } from "../lib/session";
 import { chapterNumber, fetchReleases, GENRES, STATUSES, TYPES, type Release } from "../lib/mangaworld";
 
 type Tab = "releases" | "trending" | "genres" | "az";
@@ -18,21 +19,22 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "az", label: "A–Z" },
 ];
 
-// La scheda scelta resta finché l'app è aperta
-let lastTab: Tab = "releases";
-let lastAz = { type: "", status: "" };
+// Scheda e filtri A–Z restano anche aggiornando la pagina
+const TAB_IDS = TABS.map((t) => t.id);
+const isAz = (v: unknown): v is { type: string; status: string } =>
+  !!v && typeof (v as { type?: unknown }).type === "string" && typeof (v as { status?: unknown }).status === "string";
 
 export function Catalog() {
-  const [tab, setTabState] = useState<Tab>(lastTab);
+  const [tab, setTabState] = useState<Tab>(() => readSession("catalogTab", "releases", oneOf(TAB_IDS)));
   const setTab = (t: Tab) => {
-    lastTab = t;
+    writeSession("catalogTab", t);
     setTabState(t);
   };
   const index = TABS.findIndex((t) => t.id === tab);
   // Filtri della scheda A–Z: restano finché l'app è aperta
-  const [az, setAzState] = useState(lastAz);
-  const setAz = (next: typeof lastAz) => {
-    lastAz = next;
+  const [az, setAzState] = useState(() => readSession("catalogAz", { type: "", status: "" }, isAz));
+  const setAz = (next: { type: string; status: string }) => {
+    writeSession("catalogAz", next);
     setAzState(next);
   };
   const [filtersOpen, setFiltersOpen] = useState(false);
