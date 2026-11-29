@@ -2192,7 +2192,7 @@ button.settings-row:active {
 .library-tabs {
   flex-grow: 1;
   display: flex;
-  gap: 18px;
+  gap: 16px;
   min-width: 0;
 }
 .library-tabs button {
@@ -2203,7 +2203,7 @@ button.settings-row:active {
   background: none;
   color: var(--dim);
   font: inherit;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
 }
