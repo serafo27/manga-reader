@@ -20,7 +20,7 @@ import {
   type BookmarkRecord,
   type PositionRecord,
 } from "../lib/db";
-import { getSeriesSource, languageName, saveSeriesSource } from "../lib/config";
+import { getChapterListMode, getSeriesSource, languageName, saveSeriesSource } from "../lib/config";
 import { cancel, enqueue } from "../lib/downloads";
 import { shareSeries } from "../lib/share";
 import { useAsync, useDb, useQueue } from "../lib/hooks";
@@ -142,6 +142,9 @@ export function SeriesPage() {
   const [filter, setFilter] = useState<Filter>("all");
   const [newestFirst, setNewestFirst] = useState(false);
   const [openVolumes, setOpenVolumes] = useState<Set<string>>();
+  // "Capitoli letti in fondo" nelle Impostazioni: i letti stanno in una riga chiusa in cima
+  const [listMode] = useState(getChapterListMode);
+  const [readOpen, setReadOpen] = useState(false);
   // Conferma prima di scaricare i prossimi capitoli
   const [confirmDownload, setConfirmDownload] = useState(false);
   // Messaggio breve in basso (es. "Link copiato")
@@ -208,7 +211,8 @@ export function SeriesPage() {
     const target = progress?.pageCount ? progress.chapterId : allChapters(series).find((c) => !read.has(c.id))?.id;
     return series.volumes.find((v) => v.chapters.some((c) => c.id === target))?.name ?? series.volumes[0]?.name;
   }, [series, progress?.chapterId, progress?.pageCount, read]);
-  const open = openVolumes ?? new Set(currentVolume ? [currentVolume] : []);
+  // Le chiavi hanno la sezione davanti: un volume a metà compare sia tra i letti sia tra i da leggere
+  const open = openVolumes ?? new Set(currentVolume ? [`a:${currentVolume}`, `u:${currentVolume}`] : []);
 
   if (!series) {
     return (
@@ -245,7 +249,12 @@ export function SeriesPage() {
   );
   const keep = (c: Chapter) => filter === "all" || (filter === "unread" ? !read.has(c.id) : downloaded.has(c.id));
   const shown = series.volumes.map((v) => ({ ...v, chapters: v.chapters.filter(keep) })).filter((v) => v.chapters.length > 0);
-  const ordered = newestFirst ? [...shown].reverse() : shown;
+  const ordered = (vs: Volume[]) => (newestFirst ? [...vs].reverse() : vs);
+  const split = listMode === "split" && filter === "all";
+  const part = (keepIt: (c: Chapter) => boolean) =>
+    series.volumes.map((v) => ({ ...v, chapters: v.chapters.filter(keepIt) })).filter((v) => v.chapters.length > 0);
+  const doneVolumes = split ? part((c) => read.has(c.id)) : [];
+  const unreadVolumes = split ? part((c) => !read.has(c.id)) : [];
 
   const selecting = selected !== null;
 
@@ -314,6 +323,44 @@ export function SeriesPage() {
     else next.add(name);
     setOpenVolumes(next);
   }
+
+  /** Un volume della lista; `key` ha davanti la sezione (a: tutti, u: da leggere, r: letti) */
+  const renderVolume = (v: Volume, key: string) => {
+    const stats = volumeStats.get(v.name) ?? { read: 0, total: v.chapters.length };
+    return (
+      <VolumeBlock
+        key={key}
+        volume={v}
+        stats={stats}
+        newestFirst={newestFirst}
+        open={filter === "downloaded" || open.has(key)}
+        onToggle={() => toggleVolume(key)}
+        read={read}
+        positions={pos}
+        currentId={resume?.id}
+        fresh={fresh}
+        downloaded={downloaded}
+        jobs={jobs}
+        onDownload={(ids) => enqueue(series, ids)}
+        onRead={(c) => navigate(`/read/${id}/${slug}/${c.id}`)}
+        onToggleRead={(c) => setChaptersRead(id, [c.id], !read.has(c.id))}
+        onToggleVolumeRead={() => {
+          const full = series.volumes.find((x) => x.name === v.name) ?? v;
+          const all = full.chapters.every((c) => read.has(c.id));
+          void markRead(
+            full.chapters.map((c) => c.id),
+            !all,
+            `${v.name} segnato ${all ? "da leggere" : "come letto"}`,
+          );
+        }}
+        selected={selected}
+        onLongPress={(c) => (selecting ? pickChapter(c.id, true) : startSelection([c.id]))}
+        onLongPressVolume={() => startSelection(v.chapters.map((c) => c.id))}
+        onPick={(c, range) => pickChapter(c.id, range)}
+        onPickVolume={() => pickVolume(v)}
+      />
+    );
+  };
 
   return (
     <div className="page sd">
@@ -475,47 +522,31 @@ export function SeriesPage() {
             </button>
           </div>
 
-          {ordered.length === 0 ? (
+          {split ? (
+            <>
+              {/* I capitoli già letti stanno in un'unica riga in cima, chiusa all'inizio */}
+              {doneVolumes.length > 0 && (
+                <section className="sd-read">
+                  <button className="sd-read-head" onClick={() => setReadOpen(!readOpen)} aria-expanded={readOpen}>
+                    <ChevronIcon open={readOpen} />
+                    <span>{readLabel(doneVolumes, volumeStats)}</span>
+                    <b>{readOpen ? "Nascondi" : "Mostra"}</b>
+                  </button>
+                  {readOpen && ordered(doneVolumes).map((v) => renderVolume(v, `r:${v.name}`))}
+                </section>
+              )}
+              {unreadVolumes.length > 0 ? (
+                ordered(unreadVolumes).map((v) => renderVolume(v, `u:${v.name}`))
+              ) : (
+                <p className="notice">Hai letto tutti i capitoli disponibili.</p>
+              )}
+            </>
+          ) : shown.length === 0 ? (
             <p className="notice">
               {filter === "unread" ? "Hai letto tutti i capitoli disponibili." : "Nessun capitolo scaricato di questa serie."}
             </p>
           ) : (
-            ordered.map((v) => {
-              const stats = volumeStats.get(v.name) ?? { read: 0, total: v.chapters.length };
-              return (
-                <VolumeBlock
-                  key={v.name}
-                  volume={v}
-                  stats={stats}
-                  newestFirst={newestFirst}
-                  open={filter === "downloaded" || open.has(v.name)}
-                  onToggle={() => toggleVolume(v.name)}
-                  read={read}
-                  positions={pos}
-                  currentId={resume?.id}
-                  fresh={fresh}
-                  downloaded={downloaded}
-                  jobs={jobs}
-                  onDownload={(ids) => enqueue(series, ids)}
-                  onRead={(c) => navigate(`/read/${id}/${slug}/${c.id}`)}
-                  onToggleRead={(c) => setChaptersRead(id, [c.id], !read.has(c.id))}
-                  onToggleVolumeRead={() => {
-                    const full = series.volumes.find((x) => x.name === v.name) ?? v;
-                    const all = full.chapters.every((c) => read.has(c.id));
-                    void markRead(
-                      full.chapters.map((c) => c.id),
-                      !all,
-                      `${v.name} segnato ${all ? "da leggere" : "come letto"}`,
-                    );
-                  }}
-                  selected={selected}
-                  onLongPress={(c) => (selecting ? pickChapter(c.id, true) : startSelection([c.id]))}
-                  onLongPressVolume={() => startSelection(v.chapters.map((c) => c.id))}
-                  onPick={(c, range) => pickChapter(c.id, range)}
-                  onPickVolume={() => pickVolume(v)}
-                />
-              );
-            })
+            ordered(shown).map((v) => renderVolume(v, `a:${v.name}`))
           )}
 
           {series.sources?.md && (
@@ -606,6 +637,23 @@ export function SeriesPage() {
       )}
     </div>
   );
+}
+
+/** "Volumi 00–02 già letti" se i letti sono volumi interi e consecutivi, altrimenti il numero di capitoli */
+function readLabel(done: Volume[], stats: Map<string, { read: number; total: number }>): string {
+  const whole = done.every((v) => {
+    const st = stats.get(v.name);
+    return st && st.read === st.total;
+  });
+  const n = done.reduce((sum, v) => sum + v.chapters.length, 0);
+  const num = (name: string) => /(\d+)\s*$/.exec(name)?.[1];
+  if (whole && done.length > 1) {
+    const first = num(done[0].name);
+    const last = num(done[done.length - 1].name);
+    if (first && last) return `Volumi ${first}–${last} già letti`;
+  }
+  if (whole && done.length === 1) return `${done[0].name} già letto`;
+  return `${n} ${n === 1 ? "capitolo già letto" : "capitoli già letti"}`;
 }
 
 function BackButton() {

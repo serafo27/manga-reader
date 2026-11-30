@@ -4447,3 +4447,34 @@ button.settings-row:active {
 .sd .grid {
   margin-bottom: 18px;
 }
+/* Capitoli già letti: una riga chiusa in cima alla lista */
+.sd-read-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: var(--dim);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+}
+.sd-read-head > svg {
+  flex: none;
+  color: var(--faint);
+}
+.sd-read-head span {
+  flex: 1;
+}
+.sd-read-head b {
+  color: var(--accent);
+  font-weight: 600;
+}
+.sd-read .sd-volume {
+  padding-left: 24px;
+}

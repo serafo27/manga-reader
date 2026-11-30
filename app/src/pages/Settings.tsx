@@ -7,6 +7,7 @@ import { downloadBackup, importBackup, parseBackup } from "../lib/backup";
 import {
   clearConfig,
   clearRecentSearches,
+  getChapterListMode,
   getConfig,
   getDefaultReadingPrefs,
   getKeepAwake,
@@ -18,6 +19,7 @@ import {
   getLibraryView,
   getRecentSearches,
   getResumeStyle,
+  saveChapterListMode,
   saveDefaultReadingPrefs,
   saveKeepAwake,
   saveAutoDeleteRead,
@@ -84,6 +86,7 @@ export function Settings() {
   const cfg = getConfig();
 
   const [reading, setReading] = useState(getDefaultReadingPrefs);
+  const [chapterList, setChapterList] = useState(getChapterListMode);
   const [keepAwake, setKeepAwake] = useState(getKeepAwake);
   const [light, setLight] = useState(getReaderLight);
   const [ahead, setAhead] = useState(getDownloadAhead);
@@ -107,6 +110,7 @@ export function Settings() {
   /** Rilegge le preferenze dopo un'importazione, che può averle cambiate */
   function reloadPrefs() {
     setReading(getDefaultReadingPrefs());
+    setChapterList(getChapterListMode());
     setKeepAwake(getKeepAwake());
     setLight(getReaderLight());
     setAhead(getDownloadAhead());
@@ -182,6 +186,17 @@ export function Settings() {
           }}
         />
         <Row icon="sun" label="Luce delle pagine" value={labelOf(LIGHTS, light)} onClick={() => setSheet("light")} />
+        <Row
+          icon="readLast"
+          label="Capitoli letti in fondo"
+          sub="Nella pagina della serie"
+          toggle={chapterList === "split"}
+          onClick={() => {
+            const next = chapterList === "split" ? "all" : "split";
+            setChapterList(next);
+            saveChapterListMode(next);
+          }}
+        />
         <Row
           icon="sun"
           label="Schermo sempre acceso"
