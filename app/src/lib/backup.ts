@@ -11,6 +11,7 @@ import {
   type ProgressRecord,
   type SeriesRecord,
 } from "./db";
+import { queueEverything } from "./sync";
 
 export const BACKUP_APP = "tankobon";
 export const BACKUP_VERSION = 1;
@@ -205,6 +206,8 @@ export async function importBackup(backup: Backup): Promise<ImportSummary> {
     }
   }
   notifyDbChange();
+  // Quello che arriva dal file va anche agli altri dispositivi
+  void queueEverything();
   return {
     series: backup.series.filter((s) => s.inLibrary).length,
     progress: backup.progress.length,

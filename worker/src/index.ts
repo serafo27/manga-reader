@@ -136,6 +136,95 @@ function json(status: number, body: unknown, headers: Record<string, string>): R
   });
 }
 
+// ---------- Sincronizzazione tra dispositivi ----------
+
+const SYNC_KINDS = new Set(["series", "progress", "position", "bookmark", "setting"]);
+/** Voci per richiesta, in entrata e in uscita: l'app manda e riceve a blocchi */
+const SYNC_BATCH = 500;
+
+interface SyncChange {
+  kind: string;
+  key: string;
+  data: unknown;
+  updatedAt: number;
+  device?: string;
+}
+
+/**
+ * Un giro di sincronizzazione: il dispositivo manda le sue modifiche (vince la più recente per ogni voce)
+ * e riceve quelle scritte sul proxy dopo `since`. Non conta nel limite giornaliero degli amici.
+ */
+async function sync(request: Request, env: Env, caller: Caller, cors: Record<string, string>): Promise<Response> {
+  if (!env.DB) return text(501, "Sincronizzazione non disponibile: il proxy non ha il database", cors);
+  const db = env.DB;
+  const owner = caller.role === "admin" ? "admin" : caller.id;
+  let body: { device?: { id?: unknown; name?: unknown }; since?: unknown; changes?: unknown };
+  try {
+    body = await request.json();
+  } catch {
+    return text(400, "Corpo della richiesta non valido", cors);
+  }
+  const deviceId = typeof body.device?.id === "string" ? body.device.id.slice(0, 64) : "";
+  const deviceName = typeof body.device?.name === "string" ? body.device.name.trim().slice(0, 40) : "";
+  if (!deviceId) return text(400, "Manca il dispositivo", cors);
+  const since = Number(body.since) || 0;
+  const changes = (Array.isArray(body.changes) ? body.changes : []).slice(0, SYNC_BATCH) as SyncChange[];
+
+  // seq: l'ora del proxy in millesimi di millisecondo, diversa per ogni voce della stessa richiesta
+  const now = Date.now();
+  const writes = changes
+    .filter((c) => SYNC_KINDS.has(c?.kind) && typeof c.key === "string" && c.key && Number.isFinite(c.updatedAt))
+    .map((c, i) =>
+      db
+        .prepare(
+          `INSERT INTO sync (owner, kind, key, data, updated_at, device, seq) VALUES (?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT (owner, kind, key) DO UPDATE SET
+             data = excluded.data, updated_at = excluded.updated_at, device = excluded.device, seq = excluded.seq
+           WHERE excluded.updated_at > sync.updated_at`,
+        )
+        .bind(owner, c.kind, c.key.slice(0, 200), c.data == null ? null : JSON.stringify(c.data), c.updatedAt, deviceId, now * 1000 + i),
+    );
+  writes.push(
+    db
+      .prepare(
+        `INSERT INTO devices (owner, id, name, last_seen) VALUES (?, ?, ?, ?)
+         ON CONFLICT (owner, id) DO UPDATE SET name = excluded.name, last_seen = excluded.last_seen`,
+      )
+      .bind(owner, deviceId, deviceName || "Dispositivo", now),
+  );
+  await db.batch(writes);
+
+  // Cosa è cambiato dopo l'ultima volta (con un margine: chi riceve due volte la stessa voce non sbaglia)
+  const { results } = await db
+    .prepare(
+      `SELECT kind, key, data, updated_at, device, seq FROM sync WHERE owner = ? AND seq > ? ORDER BY seq LIMIT ?`,
+    )
+    .bind(owner, since, SYNC_BATCH + 1)
+    .all<{ kind: string; key: string; data: string | null; updated_at: number; device: string | null; seq: number }>();
+  const more = results.length > SYNC_BATCH;
+  const page = results.slice(0, SYNC_BATCH);
+  const devices = await db
+    .prepare("SELECT id, name, last_seen FROM devices WHERE owner = ? ORDER BY last_seen DESC")
+    .bind(owner)
+    .all<{ id: string; name: string; last_seen: number }>();
+  return json(
+    200,
+    {
+      changes: page.map((r) => ({
+        kind: r.kind,
+        key: r.key,
+        data: r.data == null ? null : JSON.parse(r.data),
+        updatedAt: r.updated_at,
+        device: r.device,
+      })),
+      cursor: page.length ? page[page.length - 1].seq : Math.max(since, 0),
+      more,
+      devices: devices.results.map((d) => ({ id: d.id, name: d.name, lastSeen: d.last_seen })),
+    },
+    cors,
+  );
+}
+
 /** Gestione degli amici: solo per l'amministratore */
 async function admin(request: Request, url: URL, env: Env, cors: Record<string, string>): Promise<Response> {
   if (!env.DB) return text(501, "Database degli amici non configurato sul proxy", cors);
@@ -214,6 +303,11 @@ export default {
     if (url.pathname.startsWith("/admin/")) {
       if (caller.role !== "admin") return text(403, "Solo l'amministratore può farlo", cors);
       return admin(request, url, env, cors);
+    }
+
+    if (url.pathname === "/sync") {
+      if (request.method !== "POST") return text(405, "Metodo non consentito", cors);
+      return sync(request, env, caller, cors);
     }
 
     if (request.method !== "GET") return text(405, "Metodo non consentito", cors);

@@ -4983,3 +4983,128 @@ button.settings-row:active {
   flex: 1;
   width: auto;
 }
+
+/* ---------- Impostazioni › Sincronizzazione (mockup "Sincronizzazione") ---------- */
+.sync-hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--surface);
+}
+.sync-hero-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 24px;
+  background: #1d3328;
+  color: var(--ok);
+}
+.sync-hero.is-wait .sync-hero-icon {
+  background: var(--surface-2);
+  color: #c3c7cf;
+}
+.sync-hero.is-error .sync-hero-icon {
+  background: #3a2422;
+  color: var(--danger);
+}
+.sync-hero-text {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.sync-hero-text b {
+  font-size: 16px;
+  font-weight: 700;
+}
+.sync-hero-text span {
+  font-size: 13px;
+  color: var(--dim);
+}
+.sync-hero-btn {
+  flex: none;
+  justify-self: start;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+.sync-hero-btn:disabled {
+  opacity: 0.5;
+}
+.sync-fix {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--surface);
+}
+.sync-fix p {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg);
+  font-size: 12px;
+  line-height: 1.5;
+  color: #c3c7cf;
+  overflow-wrap: anywhere;
+}
+.sync-me {
+  flex: none;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+}
+.settings-sub.sync-wrap {
+  white-space: normal;
+}
+.sync-what {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--surface);
+  list-style: none;
+}
+.sync-what li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+.sync-what svg {
+  flex: none;
+  color: var(--ok);
+}
+/* Avanzamento nella testata, sotto il voto, allineato al fondo della copertina */
+.sd-head-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: auto;
+  padding-top: 8px;
+}
+.sd-head-progress .sd-bar-line {
+  font-size: 12px;
+}
+.sd-head-progress .sd-bar-line b {
+  font-size: 13px;
+  font-weight: 700;
+}
+.sd-head-progress .sd-progress-bar {
+  flex: none;
+  width: 100%;
+}
+.sd-info {
+  flex: 1;
+}

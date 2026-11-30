@@ -18,6 +18,10 @@ const paths = {
   next: "M5 12h13M13 6l6 6-6 6",
   prev: "M19 12H6M11 6l-6 6 6 6",
   bookmark: "M7 4h10v16l-5-4-5 4z",
+  // Nuvola con la spunta: sincronizzazione
+  cloud: "M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 9.5H7zM9.5 13.5l2 2 3.5-3.5",
+  phone: "M8 3h8a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 16 21H8a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 8 3zM11 18h2",
+  tablet: "M5 3h14a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 19 21H5a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 5 3zM11 18h2",
   // Scintille: "migliora le pagine"
   enhance: "M10 4l1.6 4.4L16 10l-4.4 1.6L10 16l-1.6-4.4L4 10l4.4-1.6zM18 14l.8 2.2L21 17l-2.2.8L18 20l-.8-2.2L15 17l2.2-.8z",
   pages: "M3 5h8v14H3zM13 5h8v14h-8z",

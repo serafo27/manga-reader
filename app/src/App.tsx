@@ -14,6 +14,9 @@ import { Reader } from "./pages/Reader";
 import { SearchPage } from "./pages/Search";
 import { SeriesPage } from "./pages/Series";
 import { Settings } from "./pages/Settings";
+import { SyncSettings } from "./pages/SyncSettings";
+import { startSync } from "./lib/sync";
+import { useEffect } from "react";
 import { Setup } from "./pages/Setup";
 
 /** Senza proxy si passa dalla configurazione, ricordando dove si voleva andare (es. un link condiviso) */
@@ -25,6 +28,8 @@ function RequireConfig({ children }: { children: React.ReactNode }) {
 
 function Shell() {
   const online = useOnline();
+  // Sincronizzazione con gli altri dispositivi dello stesso accesso (vedi lib/sync.ts)
+  useEffect(() => startSync(), []);
   const active = useQueue().filter((j) => j.status !== "error").length;
   return (
     <div className="shell">
@@ -80,6 +85,7 @@ export function App() {
           <Route path="settings" element={<Settings />} />
           <Route path="settings/friends" element={<Friends />} />
           <Route path="settings/languages" element={<LanguagesSettings />} />
+          <Route path="settings/sync" element={<SyncSettings />} />
           <Route path="series/:id/:slug" element={<SeriesPage />} />
         </Route>
         <Route

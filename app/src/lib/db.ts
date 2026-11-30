@@ -2,6 +2,7 @@
 // segnalibri e capitoli scaricati. Le immagini scaricate stanno nella Cache API (downloads.ts).
 
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
+import { track } from "./syncQueue";
 import { allChapters, type Series } from "./mangaworld";
 
 export interface SeriesRecord {
@@ -18,6 +19,18 @@ export interface SeriesRecord {
   updatedAt?: number;
   /** Messa in pausa a mano: finisce nello scaffale "In pausa" */
   paused?: boolean;
+}
+
+/** Quello che viaggia tra i dispositivi di una serie: l'essenziale per mostrarla, il resto si riscarica */
+export function seriesSyncData(rec: SeriesRecord) {
+  return {
+    slug: rec.series.slug,
+    title: rec.series.title,
+    cover: rec.series.cover,
+    inLibrary: rec.inLibrary,
+    paused: rec.paused ?? false,
+    addedAt: rec.addedAt ?? null,
+  };
 }
 
 /** Capitoli della serie nuova che la copia precedente non aveva */
@@ -150,20 +163,23 @@ export async function storeSeries(series: Series): Promise<SeriesRecord> {
 export async function setInLibrary(series: Series, inLibrary: boolean): Promise<void> {
   const d = await db();
   const prev = await d.get("series", series.id);
-  await d.put("series", {
+  const rec: SeriesRecord = {
     ...prev,
     id: series.id,
     series,
     fetchedAt: prev?.fetchedAt ?? Date.now(),
     inLibrary,
     addedAt: inLibrary ? (prev?.addedAt ?? Date.now()) : undefined,
-  });
+  };
+  await d.put("series", rec);
+  track("series", rec.id, seriesSyncData(rec));
   changed();
 }
 
 /** Rimette una serie com'era (per annullare "Togli dalla libreria" senza perdere la data di aggiunta) */
 export async function restoreSeriesRecord(rec: SeriesRecord): Promise<void> {
   await (await db()).put("series", rec);
+  track("series", rec.id, seriesSyncData(rec));
   changed();
 }
 
@@ -171,7 +187,9 @@ export async function setPaused(id: string, paused: boolean): Promise<void> {
   const d = await db();
   const rec = await d.get("series", id);
   if (!rec) return;
-  await d.put("series", { ...rec, paused: paused || undefined });
+  const next = { ...rec, paused: paused || undefined };
+  await d.put("series", next);
+  track("series", id, seriesSyncData(next));
   changed();
 }
 
@@ -212,7 +230,11 @@ export async function setHiddenInHistory(chapterIds: string[], hidden: boolean):
   const tx = (await db()).transaction("positions", "readwrite");
   for (const id of chapterIds) {
     const p = await tx.store.get(id);
-    if (p) await tx.store.put({ ...p, hidden: hidden || undefined });
+    if (p) {
+      const next = { ...p, hidden: hidden || undefined };
+      await tx.store.put(next);
+      track("position", id, next);
+    }
   }
   await tx.done;
   changed();
@@ -235,9 +257,13 @@ export async function saveProgress(seriesId: string, chapterId: string, page: nu
   const read = new Set(prev?.read ?? []);
   if (pageCount > 0 && page >= pageCount - 1) read.add(chapterId);
   const now = Date.now();
-  await progress.put({ seriesId, chapterId, page, pageCount, updatedAt: now, read: [...read] });
-  await tx.objectStore("positions").put({ chapterId, seriesId, page, pageCount, updatedAt: now });
+  const rec = { seriesId, chapterId, page, pageCount, updatedAt: now, read: [...read] };
+  const pos = { chapterId, seriesId, page, pageCount, updatedAt: now };
+  await progress.put(rec);
+  await tx.objectStore("positions").put(pos);
   await tx.done;
+  track("progress", seriesId, rec, now);
+  track("position", chapterId, pos, now);
   changed();
 }
 
@@ -256,15 +282,17 @@ export async function setChaptersRead(seriesId: string, chapterIds: string[], is
     if (isRead) read.add(id);
     else read.delete(id);
   }
-  await tx.store.put({
+  const rec = {
     seriesId,
     chapterId: prev?.chapterId ?? chapterIds[0],
     page: prev?.page ?? 0,
     pageCount: prev?.pageCount ?? 0,
     updatedAt: prev?.updatedAt ?? Date.now(),
     read: [...read],
-  });
+  };
+  await tx.store.put(rec);
   await tx.done;
+  track("progress", seriesId, rec);
   changed();
 }
 
@@ -304,6 +332,8 @@ export async function markChapterUnread(seriesId: string, chapterId: string): Pr
     }
   }
   await tx.done;
+  if (position) track("position", chapterId, null);
+  if (prev) track("progress", seriesId, (await d.get("progress", seriesId)) ?? null);
   changed();
   return { progress: prev, position };
 }
@@ -316,6 +346,8 @@ export async function restoreChapter(seriesId: string, snap: ChapterSnapshot): P
   else await tx.objectStore("progress").delete(seriesId);
   if (snap.position) await tx.objectStore("positions").put(snap.position);
   await tx.done;
+  track("progress", seriesId, snap.progress ?? null);
+  if (snap.position) track("position", snap.position.chapterId, snap.position);
   changed();
 }
 
@@ -334,12 +366,15 @@ export async function bookmarksForSeries(seriesId: string): Promise<BookmarkReco
 }
 
 export async function addBookmark(rec: Omit<BookmarkRecord, "id" | "createdAt">): Promise<void> {
-  await (await db()).put("bookmarks", { ...rec, id: bookmarkId(rec.chapterId, rec.page), createdAt: Date.now() });
+  const full = { ...rec, id: bookmarkId(rec.chapterId, rec.page), createdAt: Date.now() };
+  await (await db()).put("bookmarks", full);
+  track("bookmark", full.id, full, full.createdAt);
   changed();
 }
 
 export async function removeBookmark(id: string): Promise<void> {
   await (await db()).delete("bookmarks", id);
+  track("bookmark", id, null);
   changed();
 }
 

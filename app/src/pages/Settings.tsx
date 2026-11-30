@@ -41,6 +41,7 @@ import { formatBytes } from "../lib/downloads";
 import { useAsync, useDb } from "../lib/hooks";
 import { checkProxy, fetchMe } from "../lib/proxy";
 import { wakeLockSupported } from "../lib/wakeLock";
+import { timeAgo, useSyncStatus } from "../lib/sync";
 
 interface Choice<T extends string> {
   id: T;
@@ -106,6 +107,7 @@ export function Settings() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [backupMsg, setBackupMsg] = useState<{ text: string; error?: boolean }>();
   const [busy, setBusy] = useState(false);
+  const sync = useSyncStatus();
 
   /** Rilegge le preferenze dopo un'importazione, che può averle cambiate */
   function reloadPrefs() {
@@ -166,6 +168,27 @@ export function Settings() {
         </Link>
         <h1 className="topbar-title">Impostazioni</h1>
       </header>
+
+      <Group title="Account" note="Libreria, capitoli letti e segnalibri uguali su tutti i dispositivi con lo stesso accesso.">
+        <Row
+          icon="cloud"
+          label="Sincronizzazione"
+          sub={
+            !sync.enabled
+              ? "Spenta su questo dispositivo"
+              : sync.state === "error"
+                ? sync.needsProxyUpdate
+                  ? "Il proxy va aggiornato"
+                  : (sync.error ?? "Non riesco a sincronizzare")
+                : sync.pending > 0 && sync.state === "offline"
+                  ? `${sync.pending} ${sync.pending === 1 ? "modifica" : "modifiche"} in attesa di rete`
+                  : `Sincronizzato ${timeAgo(sync.lastSync)}${sync.devices.length ? ` · ${sync.devices.length} ${sync.devices.length === 1 ? "dispositivo" : "dispositivi"}` : ""}`
+          }
+          value={!sync.enabled ? "Spenta" : sync.state === "error" ? "Errore" : sync.state === "offline" ? "In attesa" : "Attiva"}
+          valueTone={!sync.enabled ? undefined : sync.state === "error" ? "danger" : sync.state === "offline" ? undefined : "ok"}
+          onClick={() => navigate("/settings/sync")}
+        />
+      </Group>
 
       <Group title="Lettura" note="Dal lettore puoi sempre scegliere una modalità diversa per una singola serie.">
         <Row icon="scroll" label="Modalità di lettura" value={labelOf(READER_MODES, reading.readerMode)} onClick={() => setSheet("mode")} />

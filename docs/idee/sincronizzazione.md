@@ -1,6 +1,6 @@
 # Sincronizzazione tra dispositivi
 
-Idea discussa il 30 novembre 2026, da riprendere più avanti. Non c'è ancora codice.
+Idea discussa il 30 novembre 2026, **realizzata lo stesso giorno**: proxy in `worker/src/index.ts` (`/sync`, tabelle `sync` e `devices` in `worker/schema.sql`), app in `app/src/lib/sync.ts`, `app/src/lib/syncQueue.ts` e `app/src/pages/SyncSettings.tsx`. Sotto il ragionamento di partenza.
 
 ## Obiettivo
 

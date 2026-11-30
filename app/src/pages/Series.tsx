@@ -15,6 +15,7 @@ import {
   markSeen,
   positionsForSeries,
   removeBookmark,
+  restoreChapter,
   setPaused,
   setChaptersRead,
   setInLibrary,
@@ -22,6 +23,7 @@ import {
   type BookmarkRecord,
   type PositionRecord,
 } from "../lib/db";
+import { takeRemoteProgress, type RemoteProgress } from "../lib/sync";
 import { getChapterListMode, getSeriesSource, languageName, saveSeriesSource } from "../lib/config";
 import { cancel, enqueue } from "../lib/downloads";
 import { shareSeries } from "../lib/share";
@@ -162,6 +164,17 @@ export function SeriesPage() {
   const [selected, setSelected] = useState<Set<string> | null>(null);
   const anchor = useRef<string | undefined>(undefined);
   const [undo, setUndo] = useState<{ message: string; run: () => void } | null>(null);
+  // Punto di lettura arrivato da un altro dispositivo: si avvisa, con la possibilità di tornare a quello di qui
+  const [remote, setRemote] = useState<RemoteProgress>();
+  useEffect(() => {
+    const r = takeRemoteProgress(id);
+    if (r) setRemote(r);
+  }, [id, progress]);
+  useEffect(() => {
+    if (!remote) return;
+    const t = setTimeout(() => setRemote(undefined), 10000);
+    return () => clearTimeout(t);
+  }, [remote]);
 
   // Il messaggio con "Annulla" sparisce da solo
   useEffect(() => {
@@ -440,6 +453,11 @@ export function SeriesPage() {
             )}
             {series.volumes.length} {series.volumes.length === 1 ? "volume" : "volumi"} · {chapters.length} cap.
           </span>
+          {chapters.length > 0 && (
+            <div className="sd-head-progress" aria-label={`Letti ${readCount} capitoli su ${chapters.length}`}>
+              <ProgressText read={readCount} total={chapters.length} />
+            </div>
+          )}
         </div>
       </section>
 
@@ -525,13 +543,6 @@ export function SeriesPage() {
 
       {tab === "chapters" && (
         <div className={selecting ? "is-selecting" : undefined}>
-          {/* Avanzamento della serie */}
-          <div className="sd-bar">
-            <div className="sd-bar-progress">
-              <ProgressText read={readCount} total={chapters.length} />
-            </div>
-          </div>
-
           {split ? (
             <>
               {unreadVolumes.length > 0 ? (
@@ -689,6 +700,20 @@ export function SeriesPage() {
       {flash && !undo && !selected && (
         <div className="toast toast-flash" role="status">
           {flash}
+        </div>
+      )}
+
+      {remote && !undo && !selected && (
+        <div className="toast toast-action" role="status">
+          <span>Aggiornato da: {remote.device}</span>
+          <button
+            onClick={() => {
+              void restoreChapter(id, { progress: remote.previous });
+              setRemote(undefined);
+            }}
+          >
+            Torna al {lowerFirst(chapters.find((c) => c.id === remote.previous.chapterId)?.title ?? "capitolo di prima")}
+          </button>
         </div>
       )}
 
