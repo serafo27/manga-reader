@@ -366,7 +366,7 @@ export function SeriesPage() {
           void markRead(
             full.chapters.map((c) => c.id),
             !all,
-            `${v.name} segnato ${all ? "da leggere" : "come letto"}`,
+            byArcs ? `${v.name} segnata ${all ? "da leggere" : "come letta"}` : `${v.name} segnato ${all ? "da leggere" : "come letto"}`,
           );
         }}
         selected={selected}
@@ -506,7 +506,7 @@ export function SeriesPage() {
                 <ProgressText
                   read={readCount}
                   total={chapters.length}
-                  more={byArcs ? (readOpen ? "Nascondi le saghe lette" : "Mostra le saghe lette") : readOpen ? "Nascondi i letti" : "Mostra i letti"}
+                  more={readOpen ? "Nascondi" : byArcs ? "Mostra le lette" : "Mostra i letti"}
                 />
               </button>
             ) : (
