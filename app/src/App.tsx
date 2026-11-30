@@ -1,5 +1,8 @@
 import { HashRouter, Navigate, NavLink, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { Icon } from "./components/Icon";
+import { AnimePage } from "./pages/Anime";
+import { AnimeDetail } from "./pages/AnimeDetail";
+import { VideoPlayer } from "./pages/VideoPlayer";
 import { getConfig } from "./lib/config";
 import { useOnline, useQueue } from "./lib/hooks";
 import { Catalog } from "./pages/Catalog";
@@ -45,6 +48,10 @@ function Shell() {
           <Icon name="search" />
           <span>Cerca</span>
         </NavLink>
+        <NavLink to="/anime" className="tab">
+          <Icon name="play" />
+          <span>Anime</span>
+        </NavLink>
         <NavLink to="/downloads" className="tab">
           <span className="tab-icon">
             <Icon name="download" />
@@ -81,6 +88,9 @@ export function App() {
           <Route path="settings/friends" element={<Friends />} />
           <Route path="settings/languages" element={<LanguagesSettings />} />
           <Route path="series/:id/:slug" element={<SeriesPage />} />
+          <Route path="anime" element={<AnimePage />} />
+          <Route path="anime/player" element={<VideoPlayer />} />
+          <Route path="anime/:id" element={<AnimeDetail />} />
         </Route>
         <Route
           path="/read/:id/:slug/:chapterId"

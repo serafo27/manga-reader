@@ -18,7 +18,7 @@ function requireConfig(): Config {
   return cfg;
 }
 
-/** Scarica un URL di MangaWorld passando dal proxy */
+/** Scarica un URL di una fonte (MangaWorld, MangaDex, AnimeSaturn) passando dal proxy */
 export async function proxyFetch(url: string, cfg: Config = requireConfig(), signal?: AbortSignal): Promise<Response> {
   let res: Response;
   try {
@@ -33,7 +33,7 @@ export async function proxyFetch(url: string, cfg: Config = requireConfig(), sig
   if (res.status === 401) throw new AuthError();
   if (res.status === 429) throw new Error("Hai raggiunto il limite di richieste di oggi: riprova domani.");
   if (!res.ok) {
-    const site = url.includes("mangadex") ? "MangaDex" : "MangaWorld";
+    const site = url.includes("mangadex") ? "MangaDex" : url.includes("animesaturn") ? "AnimeSaturn" : "MangaWorld";
     const body = (await res.text().catch(() => "")).slice(0, 200);
     // Il proxy rifiuta i siti che non conosce: succede se non è stato aggiornato dopo l'arrivo di MangaDex
     if (res.status === 403 && body.includes("Dominio non consentito")) {

@@ -1,4 +1,4 @@
-// Mini-proxy privato per le fonti dell'app: MangaWorld e MangaDex.
+// Mini-proxy privato per le fonti dell'app: MangaWorld, MangaDex e il catalogo di AnimeSaturn.
 //
 // Controlla chi chiama, inoltra la richiesta soltanto ai domini delle fonti e aggiunge gli
 // header CORS per le origini consentite. Tutta la logica (ricerca, capitoli, pagine) vive
@@ -22,7 +22,9 @@ export interface Env {
 const MW_RE = /^(?:www\.|cdn\.)?mangaworld\.[a-z]{2,}$/;
 /** MangaDex: API, copertine e i server delle immagini (indirizzi che cambiano, sempre *.mangadex.network) */
 const MD_RE = /^(?:api\.mangadex\.org|uploads\.mangadex\.org|[a-z0-9-]+(?:\.[a-z0-9-]+)*\.mangadex\.network)$/;
-const allowedHost = (host: string) => MW_RE.test(host) || MD_RE.test(host);
+/** AnimeSaturn: solo le pagine del sito (ricerca e schede), non i video; anche lui cambia dominio */
+const AS_RE = /^(?:www\.)?animesaturn\.[a-z]{2,}$/;
+const allowedHost = (host: string) => MW_RE.test(host) || MD_RE.test(host) || AS_RE.test(host);
 /** Immagini: si tengono a lungo in cache e non contano nel limite giornaliero degli amici */
 const isImageHost = (host: string) =>
   host.startsWith("cdn.") || host === "uploads.mangadex.org" || host.endsWith(".mangadex.network");

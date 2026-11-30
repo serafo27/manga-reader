@@ -37,6 +37,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2}"],
+        // hls.js serve solo al player dei video, che senza rete non funziona comunque: si scarica quando serve
+        globIgnores: ["**/hls*.js"],
         // Le pagine dei capitoli scaricati stanno in una cache separata ("mw-pages"), gestita dall'app
         cleanupOutdatedCaches: true,
       },

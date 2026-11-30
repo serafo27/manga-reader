@@ -2,6 +2,11 @@
 
 Il mio reader di manga personale: una PWA che legge da MangaWorld, online o con i capitoli scaricati sul telefono.
 
+La sezione **Anime** cerca nel catalogo di AnimeSaturn ([app/src/lib/animesaturn.ts](app/src/lib/animesaturn.ts)): schede,
+lista, episodi visti e "continua a guardare". Gli episodi si aprono sul sito, che protegge i suoi video: il proxy
+inoltra solo le pagine HTML, mai i video. Il **Player** della sezione serve per i tuoi video (indirizzo diretto
+mp4/webm/HLS o file del telefono), solo in streaming, e ricorda il punto raggiunto.
+
 ```
 app/     PWA (Vite + React + TypeScript), pubblicata su GitHub Pages
 worker/  mini-proxy su Cloudflare Workers: token, solo domini MangaWorld, header CORS

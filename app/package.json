@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@fontsource-variable/figtree": "^5.2.0",
+    "hls.js": "^1.7.4",
     "idb": "^8.0.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

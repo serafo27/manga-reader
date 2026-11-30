@@ -1,4 +1,4 @@
-// Backup su file: libreria, progressi, pagine raggiunte, segnalibri e preferenze.
+// Backup su file: libreria, progressi, pagine raggiunte, segnalibri, lista anime con episodi visti e preferenze.
 // Restano fuori il token del proxy (resta solo sul telefono) e i capitoli scaricati
 // (le immagini stanno nella Cache API e sono troppo pesanti per un file).
 // L'importazione unisce i dati a quelli già presenti, non li cancella.
@@ -11,6 +11,7 @@ import {
   type ProgressRecord,
   type SeriesRecord,
 } from "./db";
+import { animeDb, type AnimeRecord, type WatchRecord } from "./animeDb";
 
 export const BACKUP_APP = "tankobon";
 export const BACKUP_VERSION = 1;
@@ -45,6 +46,9 @@ export interface Backup {
   progress: ProgressRecord[];
   positions: PositionRecord[];
   bookmarks: BookmarkRecord[];
+  /** Sezione Anime (assente nei backup di prima) */
+  anime?: AnimeRecord[];
+  animeWatch?: WatchRecord[];
   settings: Record<string, string>;
 }
 
@@ -64,6 +68,8 @@ export async function createBackup(now = new Date()): Promise<Backup> {
     d.getAll("positions"),
     d.getAll("bookmarks"),
   ]);
+  const a = await animeDb();
+  const [anime, animeWatch] = await Promise.all([a.getAll("anime"), a.getAll("watch")]);
   const settings: Record<string, string> = {};
   for (const key of SETTING_KEYS) {
     try {
@@ -81,6 +87,8 @@ export async function createBackup(now = new Date()): Promise<Backup> {
     progress,
     positions,
     bookmarks,
+    anime,
+    animeWatch,
     settings,
   };
 }
@@ -151,6 +159,14 @@ export function parseBackup(text: string): Backup {
       raw.bookmarks,
       (x) => isStr(x.id) && isStr(x.seriesId) && isStr(x.chapterId) && isNum(x.page) && isNum(x.createdAt),
     ),
+    anime: validItems<AnimeRecord>(
+      raw.anime,
+      (x) => isStr(x.id) && isObj(x.anime) && Array.isArray((x.anime as Record<string, unknown>).episodes) && isNum(x.fetchedAt),
+    ),
+    animeWatch: validItems<WatchRecord>(
+      raw.animeWatch,
+      (x) => isStr(x.animeId) && Array.isArray(x.watched) && isStr(x.lastEpisode) && isNum(x.updatedAt),
+    ),
     settings,
   };
 }
@@ -177,6 +193,22 @@ export function mergeProgress(local: ProgressRecord | undefined, incoming: Progr
   return { ...newer, read: [...new Set([...local.read, ...incoming.read])] };
 }
 
+/** L'anime resta in lista se lo è in almeno una delle due copie; la scheda più recente vince */
+export function mergeAnime(local: AnimeRecord | undefined, incoming: AnimeRecord): AnimeRecord {
+  if (!local) return incoming;
+  const newer = incoming.fetchedAt > local.fetchedAt ? incoming : local;
+  const inList = local.inList || incoming.inList;
+  const added = [local.addedAt, incoming.addedAt].filter(isNum);
+  return { ...newer, inList, addedAt: inList && added.length ? Math.min(...added) : undefined };
+}
+
+/** Gli episodi visti si sommano; l'ultimo episodio aperto più di recente vince */
+export function mergeWatch(local: WatchRecord | undefined, incoming: WatchRecord): WatchRecord {
+  if (!local) return incoming;
+  const newer = incoming.updatedAt > local.updatedAt ? incoming : local;
+  return { ...newer, watched: [...new Set([...local.watched, ...incoming.watched])] };
+}
+
 /** Vince la pagina raggiunta più di recente */
 export function mergePosition(local: PositionRecord | undefined, incoming: PositionRecord): PositionRecord {
   return !local || incoming.updatedAt > local.updatedAt ? incoming : local;
@@ -196,6 +228,15 @@ export async function importBackup(backup: Backup): Promise<ImportSummary> {
   // Un segnalibro già presente resta com'è
   for (const b of backup.bookmarks) if (!(await bookmarks.get(b.id))) await bookmarks.put(b);
   await tx.done;
+
+  if (backup.anime?.length || backup.animeWatch?.length) {
+    const atx = (await animeDb()).transaction(["anime", "watch"], "readwrite");
+    const anime = atx.objectStore("anime");
+    const watch = atx.objectStore("watch");
+    for (const a of backup.anime ?? []) await anime.put(mergeAnime(await anime.get(a.id), a));
+    for (const w of backup.animeWatch ?? []) await watch.put(mergeWatch(await watch.get(w.animeId), w));
+    await atx.done;
+  }
 
   for (const [key, value] of Object.entries(backup.settings)) {
     try {

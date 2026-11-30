@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { backupFileName, mergePosition, mergeProgress, mergeSeries, parseBackup } from "./backup";
+import { backupFileName, mergeAnime, mergePosition, mergeProgress, mergeSeries, mergeWatch, parseBackup } from "./backup";
 import type { PositionRecord, ProgressRecord, SeriesRecord } from "./db";
 
 const series = (over: Partial<SeriesRecord> = {}): SeriesRecord => ({
@@ -88,4 +88,38 @@ describe("unione con i dati presenti", () => {
 
 it("il nome del file contiene la data", () => {
   expect(backupFileName(new Date("2026-11-28T10:00:00Z"))).toBe("tankobon-backup-2026-11-28.json");
+});
+
+describe("anime nel backup", () => {
+  const anime = { id: "x-AAAAA", title: "X", cover: "", plot: "", genres: [], episodes: [{ id: "ep-1", label: "1" }] };
+  const base = { app: "tankobon", version: 1, series: [], progress: [], positions: [], bookmarks: [], settings: {} };
+
+  it("i backup di prima, senza anime, si leggono lo stesso", () => {
+    const b = parseBackup(JSON.stringify(base));
+    expect(b.anime).toEqual([]);
+    expect(b.animeWatch).toEqual([]);
+  });
+
+  it("legge lista ed episodi visti, scartando le voci malformate", () => {
+    const b = parseBackup(
+      JSON.stringify({
+        ...base,
+        anime: [{ id: "x-AAAAA", anime, inList: true, fetchedAt: 1 }, { id: "y" }],
+        animeWatch: [{ animeId: "x-AAAAA", watched: ["ep-1"], lastEpisode: "ep-1", updatedAt: 1 }, { animeId: 2 }],
+      }),
+    );
+    expect(b.anime).toHaveLength(1);
+    expect(b.animeWatch).toHaveLength(1);
+  });
+
+  it("unisce: resta in lista se lo è in una copia, gli episodi visti si sommano", () => {
+    const local = { id: "x-AAAAA", anime, inList: true, addedAt: 5, fetchedAt: 10 };
+    const incoming = { id: "x-AAAAA", anime: { ...anime, title: "Nuovo" }, inList: false, fetchedAt: 20 };
+    expect(mergeAnime(local, incoming)).toMatchObject({ inList: true, addedAt: 5, anime: { title: "Nuovo" } });
+    const w = mergeWatch(
+      { animeId: "x-AAAAA", watched: ["ep-1"], lastEpisode: "ep-1", updatedAt: 10 },
+      { animeId: "x-AAAAA", watched: ["ep-2"], lastEpisode: "ep-2", updatedAt: 5 },
+    );
+    expect(w).toMatchObject({ lastEpisode: "ep-1", watched: ["ep-1", "ep-2"] });
+  });
 });
