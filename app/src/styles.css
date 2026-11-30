@@ -3590,3 +3590,70 @@ button.settings-row:active {
   flex: 1;
   min-height: 46px;
 }
+/* Pastiglia della lingua in alto (Catalogo, Cerca) */
+.lang-pill {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 8px 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+}
+.lang-pill > svg:first-child {
+  color: var(--dim);
+}
+.lang-pill > svg:last-child {
+  color: var(--dim);
+  transform: rotate(90deg);
+}
+.lang-order-link {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+}
+.lang-done {
+  min-height: 46px;
+}
+.topbar .lang-pill {
+  margin-right: 8px;
+}
+/* Sigle sulla copertina: lingua in basso a sinistra, fonte in basso a destra */
+.cover-tag {
+  position: absolute;
+  bottom: 5px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgb(20 21 24 / 0.85);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.4;
+}
+.cover-tag span {
+  margin-left: 3px;
+  color: var(--dim);
+}
+.cover-lang {
+  left: 5px;
+}
+.cover-src {
+  right: 5px;
+}
+.cover-lang.is-it {
+  color: var(--accent);
+}
+.cover-lang.is-other {
+  color: #c3c7cf;
+}
+.cover-src.is-mw {
+  color: var(--text);
+}
+.cover-src.is-md {
+  color: #f0a35e;
+}

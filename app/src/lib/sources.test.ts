@@ -75,3 +75,20 @@ describe("unione dei capitoli", () => {
     expect(allChapters(s)[0].date).toMatch(/^1 Gennaio 1970$/);
   });
 });
+
+describe("ricerca unica", () => {
+  const md = (id: string, title: string, langs: string[], alt: string[] = []): MdManga => ({ id, title, altTitles: alt, description: "", genres: [], cover: "", languages: langs });
+  it("una serie su entrambe compare una volta; quelle solo su MangaDex in fondo, se c'entrano col testo cercato", async () => {
+    const { mergeResults } = await import("./sources");
+    const out = mergeResults(
+      [{ id: "1", slug: "berserk", title: "Berserk", cover: "" }],
+      [md("a", "Berserk", ["en", "it"]), md("b", "Berserk Gaiden", ["en"]), md("c", "I Violently Level Up", ["en"]), md("d", "Solo", ["fr"])],
+      ["it", "en"],
+      "berserk",
+    );
+    expect(out.map((r) => [r.id, r.langs.join(","), r.sources.join(",")])).toEqual([
+      ["1", "it,en", "mw,md"],
+      ["md-b", "en", "md"],
+    ]);
+  });
+});

@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore, type DependencyList } from "react";
+import { contentLangs, getLangMode, LANGS_EVENT, type LangMode } from "./config";
 import { onDbChange } from "./db";
 import { downloadQueue } from "./downloads";
 
@@ -71,4 +72,21 @@ export function useMediaQuery(query: string): boolean {
     return () => mq.removeEventListener("change", on);
   }, [query]);
   return matches;
+}
+
+/** Lingue dei contenuti scelte (si aggiorna quando cambiano da un'altra pagina o dal pannello) */
+export function useContentLangs(): { mode: LangMode; langs: string[] } {
+  const key = useSyncExternalStore(
+    (fn) => {
+      window.addEventListener(LANGS_EVENT, fn);
+      window.addEventListener("storage", fn);
+      return () => {
+        window.removeEventListener(LANGS_EVENT, fn);
+        window.removeEventListener("storage", fn);
+      };
+    },
+    () => `${getLangMode()}|${contentLangs().join(",")}`,
+  );
+  const [mode, langs] = key.split("|");
+  return { mode: mode as LangMode, langs: langs.split(",") };
 }

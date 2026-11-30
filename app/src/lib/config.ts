@@ -331,7 +331,11 @@ export function getLangMode(): LangMode {
 
 export function saveLangMode(mode: LangMode): void {
   localStorage.setItem("tankobon.langMode", mode);
+  window.dispatchEvent(new Event(LANGS_EVENT));
 }
+
+/** Avvisa le pagine aperte quando cambiano le lingue dei contenuti */
+export const LANGS_EVENT = "tankobon:langs";
 
 /** Ordine delle lingue preferite (codici di MangaDex: it, en, es…) */
 export function getLangOrder(): string[] {
@@ -346,6 +350,7 @@ export function getLangOrder(): string[] {
 
 export function saveLangOrder(order: string[]): void {
   localStorage.setItem("tankobon.langOrder", JSON.stringify(order));
+  window.dispatchEvent(new Event(LANGS_EVENT));
 }
 
 /** Le lingue da mostrare adesso, in ordine di preferenza */

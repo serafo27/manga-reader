@@ -6,6 +6,8 @@ import { contentLangs, getMdLink, getSeriesSource, saveMdLink, type SourcePref }
 import { fetchMdChapters, fetchMdManga, fetchMdPages, searchMd, type MdChapter, type MdManga } from "./mangadex";
 import {
   allChapters,
+  type SeriesSummary,
+  type SourceId,
   fetchChapterPages as fetchMwPages,
   fetchSeries as fetchMwSeries,
   type Chapter,
@@ -232,4 +234,52 @@ export function fetchChapterPages(seriesId: string, slug: string, chapterId: str
 /** Separa a mano una serie di MangaWorld da quella abbinata su MangaDex */
 export function unlinkMd(mwId: string): void {
   saveMdLink(mwId, "no");
+}
+
+// ---------- Ricerca unica ----------
+
+export interface UnifiedResult extends SeriesSummary {
+  /** Lingue in cui si può leggere, in ordine di preferenza */
+  langs: string[];
+  /** Fonti dove si trova, MangaWorld per prima */
+  sources: SourceId[];
+}
+
+/**
+ * Unisce i risultati delle due fonti: una serie presente su entrambe compare una volta sola (pagina di
+ * MangaWorld, che poi prende anche i capitoli di MangaDex); quelle solo su MangaDex vanno in fondo.
+ */
+export function mergeResults(mw: SeriesSummary[], md: MdManga[], langs: string[], query = ""): UnifiedResult[] {
+  const used = new Set<string>();
+  // La ricerca di MangaDex è molto larga: delle serie solo sue si tengono quelle col testo cercato nel titolo
+  const q = normTitle(query);
+  const relevant = (m: MdManga) => !q || [m.title, ...m.altTitles].some((t) => normTitle(t).includes(q));
+  const inLangs = (available: string[]) => langs.filter((l) => available.includes(l));
+  const out: UnifiedResult[] = mw.map((s) => {
+    const key = normTitle(s.title);
+    const twin = md.find((m) => !used.has(m.id) && [m.title, ...m.altTitles].some((t) => normTitle(t) === key));
+    if (twin) used.add(twin.id);
+    return {
+      ...s,
+      langs: twin ? [...new Set(["it", ...inLangs(twin.languages)])] : ["it"],
+      sources: twin ? ["mw", "md"] : ["mw"],
+    };
+  });
+  for (const m of md) {
+    if (used.has(m.id) || !relevant(m)) continue;
+    const available = inLangs(m.languages);
+    if (available.length === 0) continue;
+    out.push({
+      id: `${MD_PREFIX}${m.id}`,
+      slug: slugify(m.title),
+      title: m.title,
+      cover: m.cover,
+      type: m.type,
+      status: m.status,
+      genres: m.genres,
+      langs: available,
+      sources: ["md"],
+    });
+  }
+  return out;
 }

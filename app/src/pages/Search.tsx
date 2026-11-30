@@ -2,10 +2,13 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Icon } from "../components/Icon";
 import { SeriesCard } from "../components/SeriesCard";
+import { LanguagePicker } from "../components/LanguagePicker";
+import { searchMd } from "../lib/mangadex";
+import { mergeResults } from "../lib/sources";
 import { OptionsSheet } from "../components/OptionsSheet";
 import { TrendingSection } from "../components/Trending";
 import { addRecentSearch, clearRecentSearches, getRecentSearches } from "../lib/config";
-import { useAsync } from "../lib/hooks";
+import { useAsync, useContentLangs } from "../lib/hooks";
 import {
   ARCHIVE_FILTERS,
   genreLabel,
@@ -69,6 +72,7 @@ const MIN_CHARS = 2;
 const MAX_SUGGESTIONS = 6;
 
 export function SearchPage() {
+  const { langs } = useContentLangs();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const q = params.get("q") ?? "";
@@ -176,11 +180,19 @@ export function SearchPage() {
   }
 
   const result = results.data;
+  // Su MangaDex si cerca solo per titolo (i filtri dell'archivio sono di MangaWorld), e solo nella prima pagina
+  const mdResults = useAsync(
+    (signal) => (q && page === 1 && activeFilters.length === 0 ? searchMd(q, langs, signal).catch(() => []) : Promise.resolve([])),
+    [q, page, filtersKey, langs.join(",")],
+  );
+  const merged = result ? mergeResults(result.items, mdResults.data ?? [], langs, q) : [];
+  const total = result ? (result.total ?? result.items.length) + (merged.length - result.items.length) : 0;
 
   return (
     <div className="page">
       <header className="topbar">
-        <h1 className="topbar-title">Cerca</h1>
+        <h1 className="topbar-title catalog-title">Cerca</h1>
+        <LanguagePicker />
       </header>
 
       <form
@@ -335,16 +347,14 @@ export function SearchPage() {
       {result && (
         <>
           <p className="result-count">
-            {result.items.length === 0
+            {merged.length === 0
               ? q
                 ? `Nessuna serie trovata per “${q}”. Prova con il titolo originale o in inglese.`
                 : "Nessuna serie trovata."
-              : q
-                ? `${result.total ?? result.items.length} risultati per “${q}”`
-                : `${result.total ?? result.items.length} serie`}
+              : `${total === 1 ? "1 serie" : `${total} serie`}`}
           </p>
           <div className={`grid${results.status === "loading" ? " is-stale" : ""}`}>
-            {result.items.map((s) => (
+            {merged.map((s) => (
               <SeriesCard
                 key={s.id}
                 id={s.id}
@@ -352,6 +362,8 @@ export function SearchPage() {
                 title={s.title}
                 cover={s.cover}
                 meta={[s.type, s.status?.toLowerCase()].filter(Boolean).join(", ")}
+                langs={s.langs}
+                sources={s.sources}
               />
             ))}
           </div>
