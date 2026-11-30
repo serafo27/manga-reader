@@ -61,17 +61,15 @@ function percentile(hist: Uint32Array, n: number, pct: number): number {
 export interface EnhanceOptions {
   /** Quanto è stata ingrandita la pagina: dopo un ingrandimento i contorni vanno ripresi di più */
   scale: number;
-  /** Forte: anche la pulizia della grana e una nitidezza più decisa, per le scansioni peggiori */
-  strong?: boolean;
 }
 
 /**
  * Migliora una pagina già ingrandita:
- * 1. (Forte) ammorbidisce grana e blocchi JPEG nelle zone piatte, senza toccare linee e testo;
+ * 1. ammorbidisce grana e blocchi JPEG nelle zone piatte, senza toccare linee e testo;
  * 2. porta la carta al bianco e l'inchiostro al nero (livelli automatici), con i mezzi toni un po' più scuri;
  * 3. rende più netti i contorni veri, ignorando le piccole variazioni che sono rumore.
  */
-export function enhancePage(d: Uint8ClampedArray, w: number, h: number, { scale, strong = true }: EnhanceOptions): void {
+export function enhancePage(d: Uint8ClampedArray, w: number, h: number, { scale }: EnhanceOptions): void {
   const n = w * h;
   const gray = isGrayscale(d);
   const y = new Float32Array(n);
@@ -81,15 +79,13 @@ export function enhancePage(d: Uint8ClampedArray, w: number, h: number, { scale,
   const blur = new Float32Array(n);
   const tmp = new Float32Array(n);
 
-  // 1. Zone piatte (solo con Forte): le piccole differenze dalla media vicina sono grana, si smorzano
-  if (strong) {
-    const noise = scale > 1.2 ? 10 : 8;
-    blur121(y, blur, tmp, w, h);
-    for (let p = 0; p < n; p++) {
-      const diff = y[p] - blur[p];
-      const a = Math.abs(diff);
-      if (a < noise) y[p] = blur[p] + diff * (a / noise);
-    }
+  // 1. Zone piatte: le piccole differenze dalla media vicina sono grana, si smorzano
+  const noise = scale > 1.2 ? 10 : 8;
+  blur121(y, blur, tmp, w, h);
+  for (let p = 0; p < n; p++) {
+    const diff = y[p] - blur[p];
+    const a = Math.abs(diff);
+    if (a < noise) y[p] = blur[p] + diff * (a / noise);
   }
 
   // 2. Livelli automatici con un po' di gamma: carta bianca, inchiostro pieno
@@ -109,7 +105,7 @@ export function enhancePage(d: Uint8ClampedArray, w: number, h: number, { scale,
     const lut = new Float32Array(256);
     for (let v = 0; v < 256; v++) {
       const t = Math.max(0, Math.min(1, (v - lo) / (hi - lo)));
-      lut[v] = Math.pow(t, strong ? 1.15 : 1.08) * 255;
+      lut[v] = Math.pow(t, 1.15) * 255;
     }
     for (let p = 0; p < n; p++) {
       const v = Math.max(0, Math.min(255, y[p]));
@@ -128,7 +124,7 @@ export function enhancePage(d: Uint8ClampedArray, w: number, h: number, { scale,
     base = new Float32Array(n);
     blur121(blur, base, tmp, w, h);
   }
-  const amount = strong ? (big ? 1.0 : 0.7) : big ? 0.7 : 0.45;
+  const amount = big ? 1.0 : 0.7;
   const threshold = 3;
   for (let p = 0; p < n; p++) {
     const det = y[p] - base[p];

@@ -12,8 +12,8 @@ function resize(src: CanvasImageSource, w: number, h: number): OffscreenCanvas {
   return c;
 }
 
-self.onmessage = async (e: MessageEvent<{ id: number; url: string; targetWidth: number; strong: boolean }>) => {
-  const { id, url, targetWidth, strong } = e.data;
+self.onmessage = async (e: MessageEvent<{ id: number; url: string; targetWidth: number }>) => {
+  const { id, url, targetWidth } = e.data;
   try {
     const res = await fetch(url);
     if (!res.ok) throw new Error(`Errore ${res.status}`);
@@ -31,7 +31,7 @@ self.onmessage = async (e: MessageEvent<{ id: number; url: string; targetWidth: 
     bitmap.close();
     const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
     const img = ctx.getImageData(0, 0, w, h);
-    enhancePage(img.data, w, h, { scale: s, strong });
+    enhancePage(img.data, w, h, { scale: s });
     ctx.putImageData(img, 0, 0);
     const blob = await canvas.convertToBlob({ type: "image/jpeg", quality: 0.92 });
     self.postMessage({ id, blob });

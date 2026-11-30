@@ -213,36 +213,21 @@ export function saveReaderLight(light: ReaderLight): void {
 }
 
 const ENHANCE_KEY = "tankobon.enhance";
-const ENHANCE_LAST_KEY = "tankobon.enhanceLast";
 
-/** "Migliora le pagine" nel lettore: spento, leggero (livelli e nitidezza) o forte (anche pulizia della grana) */
-export type EnhanceLevel = "off" | "light" | "strong";
-
-export function getEnhanceLevel(): EnhanceLevel {
+/** "Migliora le pagine" nel lettore: ingrandimento, livelli e nitidezza (predefinito: no) */
+export function getEnhance(): boolean {
   try {
-    const v = localStorage.getItem(ENHANCE_KEY);
-    // "on" è la scelta salvata prima che ci fossero i livelli
-    return v === "strong" ? "strong" : v === "light" || v === "on" ? "light" : "off";
+    return localStorage.getItem(ENHANCE_KEY) === "on";
   } catch {
-    return "off";
+    return false;
   }
 }
 
-export function saveEnhanceLevel(level: EnhanceLevel): void {
+export function saveEnhance(on: boolean): void {
   try {
-    localStorage.setItem(ENHANCE_KEY, level);
-    if (level !== "off") localStorage.setItem(ENHANCE_LAST_KEY, level);
+    localStorage.setItem(ENHANCE_KEY, on ? "on" : "off");
   } catch {
     // Senza spazio locale resta valida solo per questa sessione
-  }
-}
-
-/** L'ultimo livello acceso: il pulsante con le scintille torna a quello */
-export function getLastEnhanceLevel(): Exclude<EnhanceLevel, "off"> {
-  try {
-    return localStorage.getItem(ENHANCE_LAST_KEY) === "strong" ? "strong" : "light";
-  } catch {
-    return "light";
   }
 }
 

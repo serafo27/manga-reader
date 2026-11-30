@@ -4,18 +4,16 @@ import { Icon } from "../components/Icon";
 import { Sheet } from "../components/Sheet";
 import { useScrollLock } from "../lib/scrollLock";
 import {
-  getEnhanceLevel,
-  getLastEnhanceLevel,
+  getEnhance,
   getKeepAwake,
   getReaderLight,
   getReadingPrefs,
   getSpread,
-  saveEnhanceLevel,
+  saveEnhance,
   saveKeepAwake,
   saveReaderLight,
   saveReadingPrefs,
   saveSpread,
-  type EnhanceLevel,
   type ReaderLight,
   type ReadingPrefs,
 } from "../lib/config";
@@ -114,15 +112,7 @@ export function Reader() {
   const [light, setLight] = useState(getReaderLight);
   const [spread, setSpread] = useState(getSpread);
   // Scansioni più nitide e contrastate (pulsante accanto al segnalibro)
-  const [enhance, setEnhanceState] = useState<EnhanceLevel>(getEnhanceLevel);
-  const setEnhance = (l: EnhanceLevel) => {
-    setEnhanceState(l);
-    saveEnhanceLevel(l);
-  };
-  // Tenendo premute le scintille si vede per un attimo la pagina originale
-  const [peek, setPeek] = useState(false);
-  const peekTimer = useRef<number>(undefined);
-  const peekFired = useRef(false);
+  const [enhance, setEnhance] = useState(getEnhance);
   // Lo schermo resta acceso finché il lettore è aperto (si sceglie nelle Impostazioni)
   const [keepAwake, setKeepAwake] = useState(getKeepAwake);
   useWakeLock(keepAwake);
@@ -137,8 +127,7 @@ export function Reader() {
   const data = state.status === "ok" ? state.data : undefined;
   const sources = data?.sources ?? [];
 
-  const enhancedPages = useEnhancedPages(sources, enhance, page);
-  const enhanced = peek ? NO_PAGES : enhancedPages;
+  const enhanced = useEnhancedPages(sources, enhance, page);
 
   // Libera gli URL blob delle pagine offline quando si esce dal capitolo
   useEffect(() => {
@@ -256,43 +245,15 @@ export function Reader() {
           </span>
         </div>
         <button
-          className={`icon-btn enhance-btn${enhance !== "off" ? " is-on" : ""}${peek ? " is-peeking" : ""}`}
-          onPointerDown={() => {
-            if (enhance === "off") return;
-            peekFired.current = false;
-            window.clearTimeout(peekTimer.current);
-            peekTimer.current = window.setTimeout(() => {
-              peekFired.current = true;
-              navigator.vibrate?.(10);
-              setPeek(true);
-            }, 400);
-          }}
-          onPointerUp={() => {
-            window.clearTimeout(peekTimer.current);
-            setPeek(false);
-          }}
-          onPointerCancel={() => {
-            window.clearTimeout(peekTimer.current);
-            setPeek(false);
-          }}
-          onPointerLeave={() => {
-            window.clearTimeout(peekTimer.current);
-            setPeek(false);
-          }}
-          onContextMenu={(e) => e.preventDefault()}
+          className={`icon-btn${enhance ? " is-on" : ""}`}
           onClick={() => {
-            // Dopo aver tenuto premuto per vedere l'originale non si spegne
-            if (peekFired.current) {
-              peekFired.current = false;
-              return;
-            }
-            const next = enhance === "off" ? getLastEnhanceLevel() : "off";
-            setEnhance(next);
-            setToast(next === "off" ? "Pagine originali" : "Pagine migliorate · tieni premuto per l'originale");
+            setEnhance(!enhance);
+            saveEnhance(!enhance);
+            setToast(enhance ? "Pagine originali" : "Pagine migliorate: più nitide e leggibili");
           }}
           disabled={!data}
-          aria-pressed={enhance !== "off"}
-          aria-label={enhance !== "off" ? "Mostra le pagine originali (tieni premuto per confrontare)" : "Migliora le pagine"}
+          aria-pressed={enhance}
+          aria-label={enhance ? "Mostra le pagine originali" : "Migliora le pagine"}
         >
           <Icon name="enhance" size={20} />
         </button>
@@ -315,13 +276,6 @@ export function Reader() {
           <Icon name="settings" size={20} />
         </button>
       </header>
-
-      {peek && (
-        <div className="enhance-peek" role="status">
-          <span aria-hidden="true" />
-          Originale · rilascia per tornare
-        </div>
-      )}
 
       {state.status === "loading" && <p className="reader-status">Carico le pagine…</p>}
       {state.status === "error" && (
@@ -425,8 +379,6 @@ export function Reader() {
             setSpread(on);
             saveSpread(on);
           }}
-          enhance={enhance}
-          onEnhance={setEnhance}
           keepAwake={keepAwake}
           onKeepAwake={(on) => {
             setKeepAwake(on);
@@ -501,15 +453,6 @@ function EdgeDialog({
   );
 }
 
-const ENHANCE_LEVELS: { id: EnhanceLevel; label: string }[] = [
-  { id: "off", label: "Spento" },
-  { id: "light", label: "Leggero" },
-  { id: "strong", label: "Forte" },
-];
-
-/** Nessuna pagina migliorata: mentre si tiene premuto per vedere l'originale */
-const NO_PAGES = new Map<string, string>();
-
 const LIGHTS: { id: ReaderLight; label: string }[] = [
   { id: "normal", label: "Normale" },
   { id: "dim", label: "Scura" },
@@ -525,8 +468,6 @@ function ModeSheet({
   onLight,
   spread,
   onSpread,
-  enhance,
-  onEnhance,
   keepAwake,
   onKeepAwake,
 }: {
@@ -538,8 +479,6 @@ function ModeSheet({
   onLight: (l: ReaderLight) => void;
   spread: boolean;
   onSpread: (on: boolean) => void;
-  enhance: EnhanceLevel;
-  onEnhance: (l: EnhanceLevel) => void;
   keepAwake: boolean;
   onKeepAwake: (on: boolean) => void;
 }) {
@@ -621,23 +560,6 @@ function ModeSheet({
             </button>
           ))}
         </div>
-      </div>
-
-      <div className="enhance-box">
-        <span className="enhance-label">
-          <Icon name="enhance" size={16} />
-          Migliora le pagine
-        </span>
-        <div className="direction" role="radiogroup" aria-label="Migliora le pagine">
-          {ENHANCE_LEVELS.map((l) => (
-            <button key={l.id} role="radio" aria-checked={enhance === l.id} onClick={() => onEnhance(l.id)}>
-              {l.label}
-            </button>
-          ))}
-        </div>
-        <span className="enhance-hint">
-          Carta più bianca e inchiostro più nero. <b>Forte</b> pulisce anche grana e sbavature delle scansioni peggiori.
-        </span>
       </div>
 
       {wakeLockSupported() && (
