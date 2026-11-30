@@ -3998,13 +3998,33 @@ button.settings-row:active {
 }
 
 /* Continua e avanzamento */
+.sd-cta-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.sd-cta-dl {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #1c1e22;
+  color: var(--text);
+}
+.sd-cta-dl:disabled {
+  color: var(--accent);
+}
 .sd-cta {
   display: flex;
   align-items: center;
   gap: 10px;
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   height: 48px;
-  margin-bottom: 6px;
   padding: 0 16px;
   border: 0;
   border-radius: 12px;

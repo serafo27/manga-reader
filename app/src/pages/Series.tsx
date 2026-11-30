@@ -2,6 +2,7 @@
 // e quattro schede: Capitoli, Info, Segnalibri, Simili
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Icon } from "../components/Icon";
 import { SeriesCard } from "../components/SeriesCard";
 import {
@@ -12,6 +13,7 @@ import {
   markSeen,
   positionsForSeries,
   removeBookmark,
+  setPaused,
   setChaptersRead,
   setInLibrary,
   storeSeries,
@@ -140,6 +142,8 @@ export function SeriesPage() {
   const [filter, setFilter] = useState<Filter>("all");
   const [newestFirst, setNewestFirst] = useState(false);
   const [openVolumes, setOpenVolumes] = useState<Set<string>>();
+  // Conferma prima di scaricare i prossimi capitoli
+  const [confirmDownload, setConfirmDownload] = useState(false);
   // Messaggio breve in basso (es. "Link copiato")
   const [flash, setFlash] = useState<string>();
   useEffect(() => {
@@ -227,6 +231,13 @@ export function SeriesPage() {
   const inLibrary = record?.inLibrary ?? false;
   const readCount = chapters.filter((c) => read.has(c.id)).length;
   const startVolume = startChapter && series.volumes.find((v) => v.chapters.some((c) => c.id === startChapter.id));
+  // I prossimi 5 da leggere (dal capitolo di partenza) non ancora scaricati
+  const startIndex = startChapter ? chapters.indexOf(startChapter) : 0;
+  const nextToDownload = chapters
+    .slice(Math.max(0, startIndex))
+    .filter((c) => !read.has(c.id) || c === startChapter)
+    .slice(0, 5)
+    .filter((c) => !downloaded.has(c.id) && !jobs.has(c.id));
   const ctaVerb = resume ? "Continua" : readCount > 0 ? "Prossimo" : "Inizia";
   /** Letti e totali del volume intero, anche quando il filtro ne mostra solo una parte */
   const volumeStats = new Map(
@@ -309,6 +320,20 @@ export function SeriesPage() {
       <header className="sd-top" ref={topRef}>
         <BackButton />
         <span className="sd-top-title">{showTitle ? series.title : ""}</span>
+        {inLibrary && (
+          <button
+            className={`sd-top-btn${record?.paused ? " is-on" : ""}`}
+            aria-pressed={!!record?.paused}
+            aria-label={record?.paused ? "Togli dalla pausa" : "Metti in pausa"}
+            onClick={async () => {
+              const paused = !record?.paused;
+              await setPaused(id, paused);
+              setFlash(paused ? "Messa in pausa: la trovi nello scaffale In pausa" : "Tolta dalla pausa");
+            }}
+          >
+            <Icon name="pause" size={21} />
+          </button>
+        )}
         <button
           className="sd-top-btn"
           aria-label={`Condividi ${series.title}`}
@@ -370,19 +395,29 @@ export function SeriesPage() {
 
       {startChapter && (
         <>
-          <button className="sd-cta" onClick={() => navigate(`/read/${id}/${slug}/${startChapter.id}`)}>
-            <PlayIcon />
-            <b>
-              {ctaVerb}: {lowerFirst(startChapter.title)}
-            </b>
-            <span>
-              {resume && resumePage > 0
-                ? `pag. ${resumePage + 1}`
-                : startVolume && startVolume.name !== "Capitoli"
-                  ? startVolume.name.replace("Volume", "Vol.")
-                  : ""}
-            </span>
-          </button>
+          <div className="sd-cta-row">
+            <button className="sd-cta" onClick={() => navigate(`/read/${id}/${slug}/${startChapter.id}`)}>
+              <PlayIcon />
+              <b>
+                {ctaVerb}: {lowerFirst(startChapter.title)}
+              </b>
+              <span>
+                {resume && resumePage > 0
+                  ? `pag. ${resumePage + 1}`
+                  : startVolume && startVolume.name !== "Capitoli"
+                    ? startVolume.name.replace("Volume", "Vol.")
+                    : ""}
+              </span>
+            </button>
+            <button
+              className="sd-cta-dl"
+              disabled={nextToDownload.length === 0}
+              onClick={() => setConfirmDownload(true)}
+              aria-label={nextToDownload.length ? `Scarica i prossimi ${nextToDownload.length} capitoli` : "Prossimi capitoli già scaricati"}
+            >
+              <DownloadIcon done={nextToDownload.length === 0} />
+            </button>
+          </div>
           <div className="sd-progress" aria-label={`Letti ${readCount} capitoli su ${chapters.length}`}>
             <span className="sd-progress-bar" aria-hidden="true">
               <i style={{ width: `${chapters.length ? (readCount / chapters.length) * 100 : 0}%` }} />
@@ -518,6 +553,26 @@ export function SeriesPage() {
           }}
           onClose={() => setSourceOpen(false)}
         />
+      )}
+
+      {confirmDownload && nextToDownload.length > 0 && (
+        <ConfirmDialog
+          title={nextToDownload.length === 1 ? "Scaricare il prossimo capitolo?" : `Scaricare i prossimi ${nextToDownload.length} capitoli?`}
+          confirmLabel={nextToDownload.length === 1 ? "Scarica" : `Scarica ${nextToDownload.length}`}
+          onConfirm={() => {
+            enqueue(series, nextToDownload.map((c) => c.id));
+            setConfirmDownload(false);
+          }}
+          onCancel={() => setConfirmDownload(false)}
+        >
+          <p>Li salvo sul telefono per leggerli anche senza connessione:</p>
+          <ul>
+            {nextToDownload.map((c) => (
+              <li key={c.id}>{c.title}</li>
+            ))}
+          </ul>
+          <p>Restano finché non li elimini dalla pagina Download. Puoi seguire lo scaricamento lì.</p>
+        </ConfirmDialog>
       )}
 
       {selected && (
