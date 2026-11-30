@@ -189,7 +189,22 @@ export function SearchPage() {
         : Promise.resolve([]),
     [q, page, filtersKey, langs.join(",")],
   );
-  const merged = result ? mergeResults(result.items, mdResults.data ?? [], langs, q) : [];
+  // MangaWorld perdona gli errori di battitura ("bersek"), MangaDex no: per i primi risultati rimasti senza
+  // abbinamento si cerca su MangaDex anche il titolo esatto, così la stessa serie si riconosce lo stesso
+  const unmatched =
+    result && mdResults.status === "ok"
+      ? mergeResults(result.items.slice(0, 4), mdResults.data, langs, q)
+          .filter((r) => r.sources.length === 1 && r.sources[0] === "mw")
+          .map((r) => r.title)
+      : [];
+  const mdByTitle = useAsync(
+    (signal) =>
+      unmatched.length
+        ? Promise.all(unmatched.map((t) => searchMd(t, getMdStrictLangs() ? langs : [], signal, 5).catch(() => []))).then((a) => a.flat())
+        : Promise.resolve([]),
+    [unmatched.join("|"), langs.join(",")],
+  );
+  const merged = result ? mergeResults(result.items, [...(mdResults.data ?? []), ...(mdByTitle.data ?? [])], langs, q) : [];
   const total = result ? (result.total ?? result.items.length) + (merged.length - result.items.length) : 0;
 
   return (

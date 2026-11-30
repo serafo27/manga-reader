@@ -243,6 +243,96 @@ export async function fetchMdLatest(langs: string[], offset = 0, signal?: AbortS
   });
 }
 
+// ---------- Generi ----------
+
+/** Come cercare su MangaDex un genere del Catalogo: tag, pubblico, oppure solo una classificazione */
+export interface MdGenre {
+  tags?: string[];
+  demographic?: string;
+  ratings?: string[];
+}
+
+/** Generi di MangaWorld → MangaDex (id dei tag da /manga/tag, stabili). Quelli senza equivalente mancano. */
+export const MD_GENRES: Record<string, MdGenre> = {
+  romantico: { tags: ["423e2eae-a7a2-4a8b-ac03-a8351462d71d"] },
+  azione: { tags: ["391b0423-d847-456f-aff0-8b0cfc03066b"] },
+  fantasy: { tags: ["cdc58593-87dd-415e-bbc0-2ec27bf404cc"] },
+  commedia: { tags: ["4d32cc48-9f00-4cca-9b5a-a839f0764984"] },
+  avventura: { tags: ["87cc87cd-a395-47af-b27a-93258283bbc6"] },
+  drammatico: { tags: ["b9af3a63-f058-46de-a9a0-e0c13906197a"] },
+  "slice-of-life": { tags: ["e5301a23-ebd9-49dd-a0cb-2add944c7fe9"] },
+  mistero: { tags: ["ee968100-4191-4968-93d3-f82d72be7e46"] },
+  psicologico: { tags: ["3b60b75c-a2d7-4860-ab56-05f391bb889c"] },
+  soprannaturale: { tags: ["eabc5b4c-6aff-42f3-b657-3e90cbd00b75"] },
+  horror: { tags: ["cdad7e68-1419-41dd-bdce-27753074a640"] },
+  "sci-fi": { tags: ["256c8bd9-4904-4360-bf4f-508a76d67183"] },
+  storico: { tags: ["33771934-028e-4cb3-8744-691e866a923e"] },
+  sport: { tags: ["69964a64-2f90-4d33-beeb-f3ed2875eb4c"] },
+  scolastico: { tags: ["caaa44eb-cd40-4177-b930-79d3ef2afe87"] },
+  "arti-marziali": { tags: ["799c202e-7daa-44eb-9cf7-8a3c0441531e"] },
+  mecha: { tags: ["50880a9d-5440-4732-9afb-8f457127e836"] },
+  tragico: { tags: ["f8f62932-27da-4fe4-8ee1-6779a8c5edba"] },
+  shounen: { demographic: "shounen" },
+  seinen: { demographic: "seinen" },
+  shoujo: { demographic: "shoujo" },
+  josei: { demographic: "josei" },
+  harem: { tags: ["aafb99c1-7f60-43fa-b75f-fc9502ce29c7"] },
+  "gender-bender": { tags: ["2bd2e8d0-f146-434a-9b51-fc9ff2c5fe6a"] },
+  "shoujo-ai": { tags: ["a3c67850-4684-404e-9b7f-c69850ee5da6"] },
+  yuri: { tags: ["a3c67850-4684-404e-9b7f-c69850ee5da6"] },
+  "shounen-ai": { tags: ["5920b825-4181-4a17-beeb-9918b0ff7a30"] },
+  yaoi: { tags: ["5920b825-4181-4a17-beeb-9918b0ff7a30"] },
+  maturo: { ratings: ["erotica"] },
+  doujinshi: { tags: ["b13b2a48-c720-44a9-9c77-39c9979373fb"] },
+};
+
+/** Ordini del Catalogo → MangaDex */
+const MD_ORDERS: Record<string, string> = {
+  most_read: "order[followedCount]=desc",
+  top_rated: "order[rating]=desc",
+  newest: "order[createdAt]=desc",
+  "a-z": "order[title]=asc",
+};
+/** Tipi del Catalogo → lingua originale */
+const MD_ORIGINS: Record<string, string[]> = { manga: ["ja"], manhwa: ["ko"], manhua: ["zh", "zh-hk"] };
+
+/** Una pagina delle serie di un genere, con il totale */
+export async function listMdGenre(
+  genre: MdGenre,
+  opts: { type?: string; sort: string; langs: string[]; offset: number; limit: number },
+  signal?: AbortSignal,
+): Promise<{ items: MdManga[]; total: number }> {
+  const q = [
+    `limit=${opts.limit}`,
+    `offset=${opts.offset}`,
+    ...(genre.tags ?? []).map((t) => `includedTags[]=${t}`),
+    genre.demographic ? `publicationDemographic[]=${genre.demographic}` : "",
+    ...(opts.type ? (MD_ORIGINS[opts.type] ?? []).map((l) => `originalLanguage[]=${l}`) : []),
+    langParams("availableTranslatedLanguage", opts.langs),
+    "hasAvailableChapters=true",
+    "includes[]=cover_art",
+    MD_ORDERS[opts.sort] ?? MD_ORDERS.most_read,
+    genre.ratings ? genre.ratings.map((r) => `contentRating[]=${r}`).join("&") : RATINGS,
+  ].filter(Boolean);
+  const r = await mdJson<{ data: Entity<MangaAttrs>[]; total: number }>(`/manga?${q.join("&")}`, signal);
+  return { items: r.data.map(parseMdManga), total: r.total };
+}
+
+/** Voti medi (bayesiani, su 10) di più serie in una richiesta */
+export async function fetchMdRatings(ids: string[], signal?: AbortSignal): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  if (ids.length === 0) return out;
+  const r = await mdJson<{ statistics: Record<string, { rating?: { bayesian?: number | null } }> }>(
+    `/statistics/manga?${ids.map((id) => `manga[]=${id}`).join("&")}`,
+    signal,
+  );
+  for (const [id, st] of Object.entries(r.statistics ?? {})) {
+    const v = st.rating?.bayesian;
+    if (v) out.set(id, v);
+  }
+  return out;
+}
+
 /** Più serie in una richiesta, con copertina e lingue (le ultime uscite non le includono) */
 export async function fetchMdMangas(ids: string[], signal?: AbortSignal): Promise<Map<string, MdManga>> {
   const out = new Map<string, MdManga>();

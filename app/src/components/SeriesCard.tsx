@@ -23,7 +23,7 @@ interface Props {
 const SRC = { mw: "MW", md: "MD" } as const;
 
 /** Sigla della preferita in basso sulla copertina, con "+N" se ce ne sono altre */
-function CoverTags({ langs, sources }: { langs?: string[]; sources?: SourceId[] }) {
+export function CoverTags({ langs, sources }: { langs?: string[]; sources?: SourceId[] }) {
   if (!langs?.length && !sources?.length) return null;
   return (
     <>

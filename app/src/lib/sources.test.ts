@@ -91,4 +91,25 @@ describe("ricerca unica", () => {
       ["md-b", "en", "md"],
     ]);
   });
+
+  it("nei generi le serie solo di MangaDex si intercalano, i doppioni no", async () => {
+    const { interleaveResults } = await import("./sources");
+    const mw = (id: string, title: string) => ({ id, slug: id, title, cover: "" });
+    const out = interleaveResults(
+      [
+        { mw: [mw("1", "Berserk"), mw("2", "Vagabond"), mw("3", "Monster")], md: [md("a", "Solo Leveling", ["en"]), md("b", "Berserk", ["it", "en"])] },
+        { mw: [mw("4", "Kingdom")], md: [md("c", "Mob Psycho", ["it"]), md("d", "Vagabond", ["en"]), md("a", "Solo Leveling", ["en"])] },
+      ],
+      ["it", "en"],
+      new Map([["a", 8.456]]),
+    );
+    expect(out.map((r) => [r.id, r.sources.join(","), r.rating ?? ""])).toEqual([
+      ["1", "mw,md", ""],
+      ["2", "mw,md", ""],
+      ["md-a", "md", "8.46"],
+      ["3", "mw", ""],
+      ["4", "mw", ""],
+      ["md-c", "md", ""],
+    ]);
+  });
 });

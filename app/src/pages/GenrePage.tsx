@@ -5,10 +5,13 @@ import { thousands } from "../components/AzList";
 import { Icon } from "../components/Icon";
 import { OptionsSheet } from "../components/OptionsSheet";
 import { librarySeries } from "../lib/db";
-import { useDb } from "../lib/hooks";
-import { genreLabel, searchArchive, type SeriesSummary } from "../lib/mangaworld";
+import { CoverTags } from "../components/SeriesCard";
+import { getMdEnabled } from "../lib/config";
+import { useContentLangs, useDb } from "../lib/hooks";
+import { fetchMdRatings, imageSrc, listMdGenre, MD_GENRES, type MdManga } from "../lib/mangadex";
+import { genreLabel, searchArchive } from "../lib/mangaworld";
 import { oneOf, readSession, writeSession } from "../lib/session";
-import { imageSrc } from "../lib/mangadex";
+import { interleaveResults, type UnifiedResult } from "../lib/sources";
 
 const TYPES = [
   { id: "", label: "Tutti" },
@@ -25,16 +28,41 @@ const SORTS = [
 type TypeId = (typeof TYPES)[number]["id"];
 type SortId = (typeof SORTS)[number]["id"];
 
-const cache = new Map<string, ReturnType<typeof searchArchive>>();
-function load(genre: string, type: string, sort: string, page: number) {
-  const key = `${genre}|${type}|${sort}|${page}`;
+function cached<T>(cache: Map<string, Promise<T>>, key: string, make: () => Promise<T>): Promise<T> {
   let hit = cache.get(key);
   if (!hit) {
-    hit = searchArchive({ genre, sort, ...(type ? { type } : {}) }, page);
+    hit = make();
     hit.catch(() => cache.delete(key));
     cache.set(key, hit);
   }
   return hit;
+}
+
+const mwCache = new Map<string, ReturnType<typeof searchArchive>>();
+const loadMw = (genre: string, type: string, sort: string, page: number) =>
+  cached(mwCache, `${genre}|${type}|${sort}|${page}`, () => searchArchive({ genre, sort, ...(type ? { type } : {}) }, page));
+
+/** Serie di MangaDex per pagina: meno di quelle di MangaWorld, così si intercalano senza prendere il sopravvento */
+const MD_PER_PAGE = 8;
+type MdPage = { items: MdManga[]; total: number; ratings: Map<string, number> };
+const mdCache = new Map<string, Promise<MdPage>>();
+const loadMd = (genre: string, type: string, sort: string, langs: string[], page: number) =>
+  cached(mdCache, `${genre}|${type}|${sort}|${langs.join(",")}|${page}`, async () => {
+    const r = await listMdGenre(MD_GENRES[genre], { type, sort, langs, offset: (page - 1) * MD_PER_PAGE, limit: MD_PER_PAGE });
+    const ratings = await fetchMdRatings(r.items.map((m) => m.id)).catch(() => new Map<string, number>());
+    return { ...r, ratings };
+  });
+
+/** Una pagina di tutte e due le fonti; MangaDex che non risponde non ferma MangaWorld */
+async function loadPage(genre: string, type: string, sort: string, langs: string[], page: number) {
+  const first = await loadMw(genre, type, sort, 1);
+  const useMd = getMdEnabled() && !!MD_GENRES[genre];
+  const mdFirst = useMd ? await loadMd(genre, type, sort, langs, 1).catch(() => null) : null;
+  const [mw, md] = await Promise.all([
+    page === 1 ? first : page <= first.totalPages ? loadMw(genre, type, sort, page) : null,
+    page === 1 ? mdFirst : mdFirst && (page - 1) * MD_PER_PAGE < mdFirst.total ? loadMd(genre, type, sort, langs, page).catch(() => null) : null,
+  ]);
+  return { mw: mw?.items ?? [], md: md?.items ?? [], ratings: md?.ratings, mwTotal: first.total, mwPages: first.totalPages, mdTotal: mdFirst?.total ?? 0 };
 }
 
 export function GenrePage() {
@@ -46,9 +74,11 @@ export function GenrePage() {
   const setSort = (s: SortId) => (writeSession("genreSort", s), setSortState(s));
   const [sortOpen, setSortOpen] = useState(false);
 
-  const [items, setItems] = useState<SeriesSummary[]>([]);
+  const { langs } = useContentLangs();
+  const langsKey = langs.join(",");
+  const [items, setItems] = useState<UnifiedResult[]>([]);
   const [pages, setPages] = useState(1);
-  const [info, setInfo] = useState<{ total?: number; totalPages: number }>();
+  const [info, setInfo] = useState<{ mwTotal?: number; mdTotal: number; more: boolean }>();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>();
   const label = genreLabel(slug);
@@ -62,18 +92,21 @@ export function GenrePage() {
     setItems([]);
     setPages(1);
     setInfo(undefined);
-  }, [slug, type, sort]);
+  }, [slug, type, sort, langsKey]);
 
   useEffect(() => {
     let alive = true;
     setLoading(true);
     setError(undefined);
-    Promise.all(Array.from({ length: pages }, (_, i) => load(slug, type, sort, i + 1))).then(
+    const list = langsKey.split(",");
+    Promise.all(Array.from({ length: pages }, (_, i) => loadPage(slug, type, sort, list, i + 1))).then(
       (rs) => {
         if (!alive) return;
-        const seen = new Set<string>();
-        setItems(rs.flatMap((r) => r.items).filter((s) => !seen.has(s.id) && !!seen.add(s.id)));
-        setInfo({ total: rs[0].total, totalPages: rs[0].totalPages });
+        const ratings = new Map<string, number>();
+        for (const r of rs) r.ratings?.forEach((v, k) => ratings.set(k, v));
+        setItems(interleaveResults(rs, list, ratings));
+        const { mwTotal, mwPages, mdTotal } = rs[0];
+        setInfo({ mwTotal, mdTotal, more: pages < mwPages || pages * MD_PER_PAGE < mdTotal });
         setLoading(false);
       },
       (e: Error) => {
@@ -85,11 +118,11 @@ export function GenrePage() {
     return () => {
       alive = false;
     };
-  }, [slug, type, sort, pages]);
+  }, [slug, type, sort, pages, langsKey]);
 
   // Scorrendo verso il fondo arriva la pagina successiva
   const sentinel = useRef<HTMLDivElement>(null);
-  const hasMore = !!info && pages < info.totalPages;
+  const hasMore = !!info?.more;
   useEffect(() => {
     const el = sentinel.current;
     if (!el || !hasMore || loading || error) return;
@@ -110,7 +143,9 @@ export function GenrePage() {
       </header>
       <h1 className="coll-page-title">{label}</h1>
       <p className="coll-count">
-        {info?.total !== undefined ? `${thousands(info.total)} serie` : "Carico…"}
+        {info?.mwTotal !== undefined
+          ? `${thousands(info.mwTotal)} serie${info.mdTotal ? ` · ${thousands(info.mdTotal)} su MangaDex` : ""}`
+          : "Carico…"}
         {library?.inGenre ? ` · ${library.inGenre} nella tua libreria` : ""}
       </p>
 
@@ -139,6 +174,7 @@ export function GenrePage() {
                   {s.rating}
                 </span>
               )}
+              <CoverTags langs={s.langs} sources={s.sources} />
               {library?.ids.has(s.id) && (
                 <span className="coll-mine" role="img" aria-label="Nella tua libreria">
                   <Icon name="check" size={13} />

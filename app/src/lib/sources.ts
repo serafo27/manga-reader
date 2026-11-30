@@ -267,23 +267,79 @@ export function mergeResults(mw: SeriesSummary[], md: MdManga[], langs: string[]
   });
   for (const m of md) {
     if (used.has(m.id) || !relevant(m)) continue;
-    let available = inLangs(m.languages);
-    if (available.length === 0) {
-      if (getMdStrictLangs()) continue;
-      available = m.languages.slice(0, 1);
-      if (available.length === 0) continue;
-    }
-    out.push({
-      id: `${MD_PREFIX}${m.id}`,
-      slug: slugify(m.title),
-      title: m.title,
-      cover: m.cover,
-      type: m.type,
-      status: m.status,
-      genres: m.genres,
-      langs: available,
-      sources: ["md"],
-    });
+    const r = mdResult(m, langs);
+    if (r) out.push(r);
   }
+  return out;
+}
+
+/** Una serie che c'è solo su MangaDex, come risultato; niente se non ha capitoli nelle lingue scelte */
+function mdResult(m: MdManga, langs: string[], rating?: number): UnifiedResult | null {
+  let available = langs.filter((l) => m.languages.includes(l));
+  if (available.length === 0) {
+    if (getMdStrictLangs()) return null;
+    available = m.languages.slice(0, 1);
+    if (available.length === 0) return null;
+  }
+  return {
+    id: `${MD_PREFIX}${m.id}`,
+    slug: slugify(m.title),
+    title: m.title,
+    cover: m.cover,
+    type: m.type,
+    status: m.status,
+    genres: m.genres,
+    rating: rating ? rating.toFixed(2) : undefined,
+    langs: available,
+    sources: ["md"],
+  };
+}
+
+/**
+ * Elenchi da sfogliare a pagine, come i generi. Una serie che è su tutte e due le fonti resta la scheda di
+ * MangaWorld (con la sigla MD in più); quelle solo su MangaDex si intercalano nella stessa pagina, una
+ * ogni `every` di MangaWorld, così l'ordine scelto (più lette, più votate…) resta più o meno quello.
+ */
+export function interleaveResults(
+  pages: { mw: SeriesSummary[]; md: MdManga[] }[],
+  langs: string[],
+  ratings: Map<string, number> = new Map(),
+  every = 2,
+): UnifiedResult[] {
+  const mwKeys = new Map<string, string>();
+  for (const p of pages) for (const s of p.mw) if (!mwKeys.has(normTitle(s.title))) mwKeys.set(normTitle(s.title), s.id);
+  const twins = new Map<string, MdManga>();
+  const seen = new Set<string>();
+  const out: UnifiedResult[] = [];
+  const extra = pages.map((p) =>
+    p.md.flatMap((m) => {
+      if (seen.has(m.id)) return [];
+      seen.add(m.id);
+      const twin = [m.title, ...m.altTitles].map((t) => mwKeys.get(normTitle(t))).find(Boolean);
+      if (twin) {
+        if (!twins.has(twin)) twins.set(twin, m);
+        return [];
+      }
+      const r = mdResult(m, langs, ratings.get(m.id));
+      return r ? [r] : [];
+    }),
+  );
+  const shown = new Set<string>();
+  pages.forEach((p, i) => {
+    const queue = extra[i];
+    let n = 0;
+    for (const s of p.mw) {
+      if (shown.has(s.id)) continue;
+      shown.add(s.id);
+      const twin = twins.get(s.id);
+      out.push({
+        ...s,
+        langs: twin ? [...new Set(["it", ...langs.filter((l) => twin.languages.includes(l))])] : ["it"],
+        sources: twin ? ["mw", "md"] : ["mw"],
+      });
+      if (++n % every === 0 && queue.length) out.push(queue.shift()!);
+    }
+    out.push(...queue);
+  });
   return out;
 }
