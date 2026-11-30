@@ -421,17 +421,6 @@ export function SeriesPage() {
             )}
             {series.volumes.length} {series.volumes.length === 1 ? "volume" : "volumi"} · {chapters.length} cap.
           </span>
-          {series.sources?.md && (
-            <span className="sd-tags">
-              {Object.entries(series.langCounts ?? {}).map(([l, n]) => (
-                <span key={l} className={`sd-tag is-${l === "it" ? "it" : "other"}`}>
-                  {l.toUpperCase()} {n}
-                </span>
-              ))}
-              {series.sources.mw && <span className="sd-tag is-mw">MW</span>}
-              <span className="sd-tag is-md">MD</span>
-            </span>
-          )}
         </div>
       </section>
 
