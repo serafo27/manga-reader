@@ -29,14 +29,14 @@ describe("saghe", () => {
 
 describe("elenco pronto delle saghe", () => {
   it("riconosce i titoli di MangaWorld e quelli inglesi", () => {
-    for (const t of ["Naruto", "Dragon Ball", "Boku no Hero Academia", "My Hero Academia", "Jujutsu Kaisen", "Kimetsu no Yaiba", "Shingeki no Kyojin", "Attack on Titan", "Chainsaw Man", "Berserk", "Fairy Tail", "Black Clover", "Hagane no Renkinjutsushi"]) {
+    for (const t of ["Naruto", "Dragon Ball", "Boku no Hero Academia", "My Hero Academia", "Jujutsu Kaisen", "Kimetsu no Yaiba", "Shingeki no Kyojin", "Attack on Titan", "Chainsaw Man", "Berserk", "Fairy Tail", "Black Clover", "Hagane no Renkinjutsushi", "One Punch-Man", "One Punch Man"]) {
       expect(builtinArcs({ title: t, altTitles: "" }), t).toBeDefined();
     }
     expect(builtinArcs({ title: "Fairy Tail Zero", altTitles: "" })).toBeUndefined();
   });
 
   it("ogni elenco parte dall'inizio e sale sempre", () => {
-    for (const t of ["Naruto", "Dragon Ball", "Boku no Hero Academia", "Jujutsu Kaisen", "Kimetsu no Yaiba", "Shingeki no Kyojin", "Chainsaw Man", "Berserk", "Fairy Tail", "Black Clover", "Hagane no Renkinjutsushi", "One Piece", "Hunter x Hunter"]) {
+    for (const t of ["Naruto", "Dragon Ball", "Boku no Hero Academia", "Jujutsu Kaisen", "Kimetsu no Yaiba", "Shingeki no Kyojin", "Chainsaw Man", "Berserk", "Fairy Tail", "Black Clover", "Hagane no Renkinjutsushi", "One Piece", "Hunter x Hunter", "One Punch Man"]) {
       const a = builtinArcs({ title: t, altTitles: "" })!;
       expect(a[0].start, t).toBeLessThanOrEqual(1);
       for (let i = 1; i < a.length; i++) expect(a[i].start, `${t}: ${a[i].name}`).toBeGreaterThan(a[i - 1].start);
