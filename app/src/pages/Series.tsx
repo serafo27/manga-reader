@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointer
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Icon } from "../components/Icon";
-import { OptionsSheet } from "../components/OptionsSheet";
+import { ArcEditSheet, ArcsSheet, FiltersSheet } from "../components/ArcSheets";
+import { builtinArcs, getGroupBy, getUserArcs, groupByArcs, saveGroupBy, saveUserArcs, type Arc, type GroupBy } from "../lib/arcs";
 import { SeriesCard } from "../components/SeriesCard";
 import {
   bookmarksForSeries,
@@ -142,6 +143,12 @@ export function SeriesPage() {
   const [listMode] = useState(getChapterListMode);
   const [readOpen, setReadOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // Saghe: quelle create a mano per questa serie, altrimenti l'elenco dell'app
+  const [userArcs, setUserArcs] = useState<Arc[] | undefined>(() => getUserArcs(id));
+  const [groupBy, setGroupByState] = useState<GroupBy>(getGroupBy);
+  const [arcsOpen, setArcsOpen] = useState(false);
+  /** Saga in modifica: indice, null per una nuova, undefined se il pannello è chiuso */
+  const [arcEdit, setArcEdit] = useState<number | null | undefined>(undefined);
   // Conferma prima di scaricare i prossimi capitoli
   const [confirmDownload, setConfirmDownload] = useState(false);
   // Messaggio breve in basso (es. "Link copiato")
@@ -197,6 +204,12 @@ export function SeriesPage() {
 
   const series = state.data?.series ?? record?.series;
   const chapters = useMemo(() => (series ? allChapters(series) : []), [series]);
+  const appArcs = useMemo(() => (series ? builtinArcs(series) : undefined), [series]);
+  const arcs = useMemo(() => [...(userArcs ?? appArcs ?? [])].sort((a, b) => a.start - b.start), [userArcs, appArcs]);
+  const arcGroups = useMemo(() => (series && arcs.length ? groupByArcs(series, arcs) : []), [series, arcs]);
+  const byArcs = groupBy === "arcs" && arcGroups.length > 0;
+  /** I gruppi della lista: le saghe, o i volumi */
+  const groups: Volume[] = useMemo(() => (byArcs ? arcGroups : (series?.volumes ?? [])), [byArcs, arcGroups, series]);
   const read = useMemo(() => new Set(progress?.read ?? []), [progress]);
   const pos = useMemo(() => new Map((positions ?? []).map((p) => [p.chapterId, p])), [positions]);
   const downloaded = useMemo(() => new Map((downloads ?? []).map((d) => [d.chapterId, d])), [downloads]);
@@ -206,8 +219,8 @@ export function SeriesPage() {
   const currentVolume = useMemo(() => {
     if (!series) return undefined;
     const target = progress?.pageCount ? progress.chapterId : allChapters(series).find((c) => !read.has(c.id))?.id;
-    return series.volumes.find((v) => v.chapters.some((c) => c.id === target))?.name ?? series.volumes[0]?.name;
-  }, [series, progress?.chapterId, progress?.pageCount, read]);
+    return groups.find((v) => v.chapters.some((c) => c.id === target))?.name ?? groups[0]?.name;
+  }, [series, groups, progress?.chapterId, progress?.pageCount, read]);
   // Le chiavi hanno la sezione davanti: un volume a metà compare sia tra i letti sia tra i da leggere
   const open = openVolumes ?? new Set(currentVolume ? [`a:${currentVolume}`, `u:${currentVolume}`] : []);
 
@@ -242,14 +255,14 @@ export function SeriesPage() {
   const ctaVerb = resume ? "Continua" : readCount > 0 ? "Prossimo" : "Inizia";
   /** Letti e totali del volume intero, anche quando il filtro ne mostra solo una parte */
   const volumeStats = new Map(
-    series.volumes.map((v) => [v.name, { read: v.chapters.filter((c) => read.has(c.id)).length, total: v.chapters.length }]),
+    groups.map((v) => [v.name, { read: v.chapters.filter((c) => read.has(c.id)).length, total: v.chapters.length }]),
   );
   const keep = (c: Chapter) => filter === "all" || (filter === "unread" ? !read.has(c.id) : downloaded.has(c.id));
-  const shown = series.volumes.map((v) => ({ ...v, chapters: v.chapters.filter(keep) })).filter((v) => v.chapters.length > 0);
+  const shown = groups.map((v) => ({ ...v, chapters: v.chapters.filter(keep) })).filter((v) => v.chapters.length > 0);
   const ordered = (vs: Volume[]) => (newestFirst ? [...vs].reverse() : vs);
   const split = listMode === "split" && filter === "all";
   const part = (keepIt: (c: Chapter) => boolean) =>
-    series.volumes.map((v) => ({ ...v, chapters: v.chapters.filter(keepIt) })).filter((v) => v.chapters.length > 0);
+    groups.map((v) => ({ ...v, chapters: v.chapters.filter(keepIt) })).filter((v) => v.chapters.length > 0);
   const doneVolumes = split ? part((c) => read.has(c.id)) : [];
   const unreadVolumes = split ? part((c) => !read.has(c.id)) : [];
 
@@ -324,11 +337,17 @@ export function SeriesPage() {
   /** Un volume della lista; `key` ha davanti la sezione (a: tutti, u: da leggere, r: letti) */
   const renderVolume = (v: Volume, key: string) => {
     const stats = volumeStats.get(v.name) ?? { read: 0, total: v.chapters.length };
+    // Per le saghe: quali capitoli coprono, e "in corso" per l'ultima di una serie che continua
+    const arc = byArcs ? arcGroups.find((g) => g.name === v.name) : undefined;
+    const ongoing = !!arc?.last && /corso/i.test(series.status ?? "");
+    const sub = arc && arc.from !== null ? (ongoing ? `Dal capitolo ${arc.from}` : `Capitoli ${arc.from}–${arc.to}`) : undefined;
     return (
       <VolumeBlock
         key={key}
         volume={v}
         stats={stats}
+        sub={sub}
+        metaText={ongoing && stats.read === 0 ? "in corso" : undefined}
         newestFirst={newestFirst}
         open={filter === "downloaded" || open.has(key)}
         onToggle={() => toggleVolume(key)}
@@ -342,7 +361,7 @@ export function SeriesPage() {
         onRead={(c) => navigate(`/read/${id}/${slug}/${c.id}`)}
         onToggleRead={(c) => setChaptersRead(id, [c.id], !read.has(c.id))}
         onToggleVolumeRead={() => {
-          const full = series.volumes.find((x) => x.name === v.name) ?? v;
+          const full = groups.find((x) => x.name === v.name) ?? v;
           const all = full.chapters.every((c) => read.has(c.id));
           void markRead(
             full.chapters.map((c) => c.id),
@@ -484,7 +503,11 @@ export function SeriesPage() {
           <div className="sd-bar">
             {split && doneVolumes.length > 0 ? (
               <button className="sd-bar-progress" onClick={() => setReadOpen(!readOpen)} aria-expanded={readOpen}>
-                <ProgressText read={readCount} total={chapters.length} more={readOpen ? "Nascondi i letti" : "Mostra i letti"} />
+                <ProgressText
+                  read={readCount}
+                  total={chapters.length}
+                  more={byArcs ? (readOpen ? "Nascondi le saghe lette" : "Mostra le saghe lette") : readOpen ? "Nascondi i letti" : "Mostra i letti"}
+                />
               </button>
             ) : (
               <div className="sd-bar-progress">
@@ -517,7 +540,7 @@ export function SeriesPage() {
             <>
               {/* I capitoli già letti stanno in un'unica riga in cima, chiusa all'inizio */}
               {readOpen && doneVolumes.length > 0 && (
-                <section className="sd-read" aria-label={readLabel(doneVolumes, volumeStats)}>
+                <section className="sd-read" aria-label={byArcs ? "Saghe già lette" : readLabel(doneVolumes, volumeStats)}>
                   {ordered(doneVolumes).map((v) => renderVolume(v, `r:${v.name}`))}
                 </section>
               )}
@@ -573,35 +596,62 @@ export function SeriesPage() {
       )}
 
       {filtersOpen && (
-        <OptionsSheet
-          title="Capitoli"
+        <FiltersSheet
+          groupBy={byArcs ? "arcs" : "volumes"}
+          arcCount={arcs.length}
+          arcsFromApp={!userArcs && !!appArcs}
+          filter={filter}
+          newestFirst={newestFirst}
+          onGroupBy={(g) => {
+            setGroupByState(g);
+            saveGroupBy(g);
+            setOpenVolumes(undefined);
+          }}
+          onFilter={setFilter}
+          onOrder={setNewestFirst}
+          onEditArcs={() => {
+            setFiltersOpen(false);
+            if (arcs.length) setArcsOpen(true);
+            else setArcEdit(null);
+          }}
           onClose={() => setFiltersOpen(false)}
-          groups={[
-            {
-              title: "Mostra",
-              value: filter,
-              choices: FILTERS.map((f) => ({
-                id: f.id,
-                label: f.label,
-                hint:
-                  f.id === "unread"
-                    ? `${chapters.length - readCount} capitoli`
-                    : f.id === "downloaded"
-                      ? `${chapters.filter((c) => downloaded.has(c.id)).length} capitoli`
-                      : `${chapters.length} capitoli`,
-              })),
-              onPick: (v) => setFilter(v as Filter),
-            },
-            {
-              title: "Ordine",
-              value: newestFirst ? "last" : "first",
-              choices: [
-                { id: "first", label: "Dal primo capitolo" },
-                { id: "last", label: "Dall'ultimo capitolo" },
-              ],
-              onPick: (v) => setNewestFirst(v === "last"),
-            },
-          ]}
+        />
+      )}
+
+      {arcsOpen && arcEdit === undefined && (
+        <ArcsSheet
+          arcs={arcs}
+          custom={!!userArcs}
+          hasBuiltin={!!appArcs}
+          onEdit={(i) => setArcEdit(i)}
+          onReset={() => {
+            saveUserArcs(id, null);
+            setUserArcs(undefined);
+            setOpenVolumes(undefined);
+          }}
+          onClose={() => setArcsOpen(false)}
+        />
+      )}
+
+      {arcEdit !== undefined && (
+        <ArcEditSheet
+          arcs={arcs}
+          index={arcEdit}
+          chapters={chapters}
+          suggestedStart={(resume ?? firstUnread)?.number ?? undefined}
+          onSave={(next) => {
+            saveUserArcs(id, next);
+            setUserArcs(getUserArcs(id));
+            setOpenVolumes(undefined);
+            setArcEdit(undefined);
+            // Con le prime saghe create, la lista passa a mostrarle
+            if (next.length && groupBy !== "arcs") {
+              setGroupByState("arcs");
+              saveGroupBy("arcs");
+            }
+            if (!next.length) setArcsOpen(false);
+          }}
+          onClose={() => setArcEdit(undefined)}
         />
       )}
 
@@ -959,6 +1009,10 @@ function useLongPress(onLong: () => void, ms = 450) {
 
 interface VolumeProps {
   volume: Volume;
+  /** Riga sotto il nome (per le saghe: i capitoli che coprono) */
+  sub?: string;
+  /** Al posto di "x di y" (es. "in corso") */
+  metaText?: string;
   /** Letti e totali del volume intero */
   stats: { read: number; total: number };
   newestFirst: boolean;
@@ -992,7 +1046,7 @@ function VolumeBlock(p: VolumeProps) {
   const press = useLongPress(p.onLongPressVolume);
 
   return (
-    <section className={`sd-volume${p.open ? " is-open" : ""}${allRead ? " is-done" : ""}`}>
+    <section className={`sd-volume${p.open ? " is-open" : ""}${allRead ? " is-done" : ""}${p.sub ? " has-sub" : ""}`}>
       <div className="sd-volume-head">
         <button
           className="sd-volume-toggle"
@@ -1011,9 +1065,16 @@ function VolumeBlock(p: VolumeProps) {
             <span className="sd-volume-line">
               <span className="sd-volume-name">{volume.name}</span>
               <span className="sd-volume-meta">
-                {selected && pickedCount > 0 ? `${pickedCount} selezionati` : allRead ? "letto" : `${stats.read} di ${stats.total}`}
+                {selected && pickedCount > 0
+                  ? `${pickedCount} selezionati`
+                  : allRead
+                    ? p.sub
+                      ? "letta"
+                      : "letto"
+                    : (p.metaText ?? `${stats.read} di ${stats.total}`)}
               </span>
             </span>
+            {p.sub && <span className="sd-volume-sub">{p.sub}</span>}
             <span className="sd-volume-bar" aria-hidden="true">
               <i style={{ width: `${stats.total ? (stats.read / stats.total) * 100 : 0}%` }} />
             </span>

@@ -4583,3 +4583,219 @@ button.settings-row:active {
 .sd-read .sd-volume {
   padding-left: 0;
 }
+
+/* ---------- Pannelli Filtri e Saghe (mockup "Saghe nella pagina della serie") ---------- */
+.sheet.arc-sheet {
+  gap: 16px;
+  background: #1c1e22;
+}
+.arc-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+}
+.arc-head {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.arc-sub {
+  font-size: 13px;
+  color: var(--dim);
+}
+.arc-group,
+.arc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.arc-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--dim);
+}
+.arc-seg {
+  display: grid;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--bg);
+}
+.arc-seg button {
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: #c3c7cf;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+}
+.arc-seg button[aria-checked="true"] {
+  background: #26292e;
+  color: var(--text);
+  font-weight: 700;
+}
+.arc-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 56px;
+  padding: 0 10px 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+.arc-row > span {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.arc-row b {
+  font-size: 14px;
+  font-weight: 700;
+}
+.arc-row > span > span {
+  font-size: 12px;
+  color: var(--dim);
+}
+.arc-row > svg {
+  flex: none;
+}
+.arc-list {
+  display: grid;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--bg);
+}
+.arc-list .arc-row {
+  border-radius: 0;
+  background: none;
+}
+.arc-list .arc-row + .arc-row {
+  border-top: 1px solid var(--line);
+}
+.arc-done,
+.arc-primary {
+  height: 48px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--accent);
+  color: #141518;
+  font: inherit;
+  font-weight: 800;
+}
+.arc-primary {
+  height: 46px;
+}
+.arc-primary:disabled {
+  opacity: 0.4;
+}
+.arc-add,
+.arc-ghost {
+  height: 46px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+}
+.arc-ghost.is-danger {
+  color: #f07a6e;
+}
+.arc-link {
+  align-self: center;
+  min-height: 36px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+}
+.arc-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--faint);
+}
+.arc-field input {
+  height: 46px;
+  padding: 0 14px;
+  border: 1.5px solid var(--accent);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  outline: none;
+}
+.arc-box {
+  border-radius: 12px;
+  background: var(--bg);
+}
+.arc-box-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 10px 0 14px;
+}
+.arc-box-row + .arc-box-row {
+  border-top: 1px solid var(--line);
+  padding-right: 14px;
+}
+.arc-box-row > span:first-child {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.arc-small {
+  font-size: 12px;
+  color: var(--dim);
+}
+.arc-box-row b,
+.arc-box-row select {
+  font-size: 14px;
+  font-weight: 700;
+}
+/* Il menu del capitolo occupa tutta la riga ma si vede solo il testo */
+.arc-box-row select {
+  appearance: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-family: inherit;
+}
+.arc-then {
+  font-size: 12px;
+  color: var(--dim);
+  text-align: right;
+}
+.arc-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+/* Saghe come gruppi della lista: una riga in più con i capitoli che coprono */
+.sd-volume.has-sub .sd-volume-head,
+.sd-volume.has-sub .sd-volume-toggle {
+  height: 64px;
+}
+.sd-volume.has-sub .sd-volume-text {
+  gap: 4px;
+}
+.sd-volume-sub {
+  font-size: 12px;
+  color: var(--dim);
+}

@@ -26,6 +26,8 @@ const SETTING_KEYS = [
   "tankobon.readerLight",
   "tankobon.spread",
   "tankobon.enhance",
+  "tankobon.arcs",
+  "tankobon.groupBy",
   "tankobon.librarySort",
   "tankobon.downloadAhead",
   "tankobon.autoDeleteRead",
