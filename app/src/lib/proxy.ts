@@ -32,7 +32,15 @@ export async function proxyFetch(url: string, cfg: Config = requireConfig(), sig
   }
   if (res.status === 401) throw new AuthError();
   if (res.status === 429) throw new Error("Hai raggiunto il limite di richieste di oggi: riprova domani.");
-  if (!res.ok) throw new Error(`MangaWorld ha risposto con l'errore ${res.status}.`);
+  if (!res.ok) {
+    const site = url.includes("mangadex") ? "MangaDex" : "MangaWorld";
+    const body = (await res.text().catch(() => "")).slice(0, 200);
+    // Il proxy rifiuta i siti che non conosce: succede se non è stato aggiornato dopo l'arrivo di MangaDex
+    if (res.status === 403 && body.includes("Dominio non consentito")) {
+      throw new Error(`Il proxy non conosce ancora ${site}: va aggiornato con "npx wrangler deploy" nella cartella worker.`);
+    }
+    throw new Error(`${site} ha risposto con l'errore ${res.status}${body && !body.trimStart().startsWith("<") ? `: ${body.trim()}` : ""}.`);
+  }
   return res;
 }
 

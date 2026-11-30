@@ -3872,3 +3872,11 @@ button.settings-row:active {
   -webkit-touch-callout: none;
   user-select: none;
 }
+.lang-probe .btn {
+  flex: none;
+  min-height: 36px;
+  padding: 0 14px;
+}
+.lang-probe .is-error > span {
+  color: #f07a6e;
+}
