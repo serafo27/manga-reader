@@ -1,4 +1,4 @@
-import { HashRouter, Navigate, NavLink, Outlet, Route, Routes, useLocation } from "react-router-dom";
+import { HashRouter, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigationType } from "react-router-dom";
 import { Icon } from "./components/Icon";
 import { getConfig } from "./lib/config";
 import { useOnline, useQueue } from "./lib/hooks";
@@ -16,7 +16,7 @@ import { SeriesPage } from "./pages/Series";
 import { Settings } from "./pages/Settings";
 import { SyncSettings } from "./pages/SyncSettings";
 import { startSync } from "./lib/sync";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { Setup } from "./pages/Setup";
 
 /** Senza proxy si passa dalla configurazione, ricordando dove si voleva andare (es. un link condiviso) */
@@ -30,6 +30,12 @@ function Shell() {
   const online = useOnline();
   // Sincronizzazione con gli altri dispositivi dello stesso accesso (vedi lib/sync.ts)
   useEffect(() => startSync(), []);
+  // Una pagina nuova si apre dall'alto; tornando indietro si resta dove si era
+  const { pathname } = useLocation();
+  const navType = useNavigationType();
+  useLayoutEffect(() => {
+    if (navType !== "POP") window.scrollTo(0, 0);
+  }, [pathname, navType]);
   const active = useQueue().filter((j) => j.status !== "error").length;
   return (
     <div className="shell">
