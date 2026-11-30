@@ -173,7 +173,47 @@ export const GENRES: { slug: string; label: string }[] = [
   { slug: "psicologico", label: "Psicologico" },
 ];
 
-export const genreLabel = (slug: string) => GENRES.find((g) => g.slug === slug)?.label ?? slug;
+/**
+ * Tutti i generi del sito mostrati nel Catalogo, per gruppo. Esclusi quelli espliciti
+ * (hentai, lolicon, shotacon, smut, adulti).
+ */
+export type GenreGroup = "tema" | "pubblico" | "altro";
+export const ALL_GENRES: { slug: string; label: string; group: GenreGroup; hint?: string }[] = [
+  { slug: "romantico", label: "Romantico", group: "tema" },
+  { slug: "azione", label: "Azione", group: "tema" },
+  { slug: "fantasy", label: "Fantasy", group: "tema" },
+  { slug: "commedia", label: "Commedia", group: "tema" },
+  { slug: "avventura", label: "Avventura", group: "tema" },
+  { slug: "drammatico", label: "Drammatico", group: "tema" },
+  { slug: "slice-of-life", label: "Slice of Life", group: "tema" },
+  { slug: "mistero", label: "Mistero", group: "tema" },
+  { slug: "psicologico", label: "Psicologico", group: "tema" },
+  { slug: "soprannaturale", label: "Soprannaturale", group: "tema" },
+  { slug: "horror", label: "Horror", group: "tema" },
+  { slug: "sci-fi", label: "Sci-fi", group: "tema" },
+  { slug: "storico", label: "Storico", group: "tema" },
+  { slug: "sport", label: "Sport", group: "tema" },
+  { slug: "scolastico", label: "Scolastico", group: "tema" },
+  { slug: "arti-marziali", label: "Arti Marziali", group: "tema" },
+  { slug: "mecha", label: "Mecha", group: "tema" },
+  { slug: "tragico", label: "Tragico", group: "tema" },
+  { slug: "shounen", label: "Shounen", group: "pubblico", hint: "Ragazzi, azione e crescita" },
+  { slug: "seinen", label: "Seinen", group: "pubblico", hint: "Adulti, storie mature" },
+  { slug: "shoujo", label: "Shoujo", group: "pubblico", hint: "Ragazze, sentimenti" },
+  { slug: "josei", label: "Josei", group: "pubblico", hint: "Donne adulte, vita reale" },
+  { slug: "harem", label: "Harem", group: "altro" },
+  { slug: "gender-bender", label: "Gender Bender", group: "altro" },
+  { slug: "shoujo-ai", label: "Shoujo Ai", group: "altro" },
+  { slug: "shounen-ai", label: "Shounen Ai", group: "altro" },
+  { slug: "yuri", label: "Yuri", group: "altro" },
+  { slug: "yaoi", label: "Yaoi", group: "altro" },
+  { slug: "ecchi", label: "Ecchi", group: "altro" },
+  { slug: "maturo", label: "Maturo", group: "altro" },
+  { slug: "doujinshi", label: "Doujinshi", group: "altro" },
+];
+
+export const genreLabel = (slug: string) =>
+  ALL_GENRES.find((g) => g.slug === slug)?.label ?? GENRES.find((g) => g.slug === slug)?.label ?? slug;
 
 /** Scelte dei filtri, con i valori del sito ("" = nessun filtro) */
 export const TYPES = [

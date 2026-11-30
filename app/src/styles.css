@@ -1187,20 +1187,164 @@ a {
   font-size: 12px;
   color: var(--faint);
 }
-.genre-grid {
+/* Generi (mockup A) */
+.genre-big-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
+  margin-bottom: 20px;
 }
-.genre-tile {
+.genre-big {
+  position: relative;
   display: flex;
-  align-items: flex-end;
-  min-height: 72px;
+  flex-direction: column;
+  height: 112px;
+  box-sizing: border-box;
   padding: 12px;
   border-radius: 12px;
   background: var(--surface);
+  overflow: hidden;
+}
+.genre-big strong,
+.genre-big > span:not(.genre-fan) {
+  position: relative;
+  z-index: 1;
+}
+.genre-big strong {
   font-size: 15px;
   font-weight: 800;
+}
+.genre-big > span:not(.genre-fan) {
+  min-height: 1.4em;
+  font-size: 12px;
+  color: var(--dim);
+}
+/* Tre copertine a ventaglio in basso a destra */
+.genre-fan {
+  position: absolute;
+  right: -6px;
+  bottom: -14px;
+  width: 92px;
+  height: 80px;
+}
+.genre-fan img {
+  position: absolute;
+  width: 40px;
+  height: 60px;
+  border-radius: 4px;
+  object-fit: cover;
+  background: var(--surface-2);
+}
+.genre-fan img:nth-child(1) {
+  right: 44px;
+  bottom: 0;
+  transform: rotate(-10deg);
+}
+.genre-fan img:nth-child(2) {
+  right: 22px;
+  bottom: 6px;
+  transform: rotate(-2deg);
+  box-shadow: -4px 0 10px rgb(0 0 0 / 0.35);
+}
+.genre-fan img:nth-child(3) {
+  right: 0;
+  bottom: 12px;
+  transform: rotate(8deg);
+  box-shadow: -4px 0 10px rgb(0 0 0 / 0.35);
+}
+.rank-title.genre-section {
+  margin-bottom: 4px;
+}
+.genre-sub {
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: var(--dim);
+}
+.genre-audience {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 20px;
+}
+.genre-audience a {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.genre-audience strong {
+  font-size: 14px;
+}
+.genre-audience span {
+  font-size: 12px;
+  color: var(--dim);
+}
+.genre-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+.genre-pills a {
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 17px;
+  background: var(--surface);
+  font-size: 13px;
+  font-weight: 600;
+}
+/* Pagina di un genere */
+.genre-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.genre-controls .segmented button {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+.genre-sort {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 34px;
+  margin-left: auto;
+  padding: 0 8px 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.genre-sort svg {
+  color: var(--dim);
+  transform: rotate(90deg);
+}
+.genre-rating {
+  position: absolute;
+  left: 5px;
+  bottom: 5px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: rgb(20 21 24 / 0.85);
+  font-size: 11px;
+  font-weight: 700;
+}
+.genre-rating svg {
+  color: var(--accent);
 }
 /* Titolo e filtri come nel mockup C */
 .topbar-title.catalog-title {

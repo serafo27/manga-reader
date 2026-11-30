@@ -1,14 +1,14 @@
 // Catalogo: nuove uscite (feed di MangaWorld), classifiche, generi e tutte le serie dalla A alla Z
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import { AzList, thousands } from "../components/AzList";
 import { Icon } from "../components/Icon";
 import { OptionsSheet } from "../components/OptionsSheet";
 import { SwipePager } from "../components/SwipePager";
+import { Genres } from "../components/Genres";
 import { Rankings } from "../components/Rankings";
 import { Releases } from "../components/Releases";
 import { oneOf, readSession, writeSession } from "../lib/session";
-import { GENRES, STATUSES, TYPES } from "../lib/mangaworld";
+import { STATUSES, TYPES } from "../lib/mangaworld";
 
 type Tab = "releases" | "trending" | "genres" | "az";
 const TABS: { id: Tab; label: string }[] = [
@@ -100,20 +100,6 @@ export function Catalog() {
           ]}
         />
       )}
-    </div>
-  );
-}
-
-// ---------- Generi ----------
-
-function Genres() {
-  return (
-    <div className="genre-grid">
-      {GENRES.map((g) => (
-        <Link key={g.slug} className="genre-tile" to={`/search?genre=${g.slug}&sort=most_read`}>
-          {g.label}
-        </Link>
-      ))}
     </div>
   );
 }
