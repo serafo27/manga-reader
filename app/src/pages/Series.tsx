@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointer
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Icon } from "../components/Icon";
+import { OptionsSheet } from "../components/OptionsSheet";
 import { SeriesCard } from "../components/SeriesCard";
 import {
   bookmarksForSeries,
@@ -95,11 +96,6 @@ const SelectIcon = () => (
     <path d="M8.5 12l2.5 2.5 4.5-5" />
   </Svg>
 );
-const SortIcon = () => (
-  <Svg size={18} {...stroke} strokeWidth={1.8}>
-    <path d="M8 4v16M4.5 7.5 8 4l3.5 3.5M16 20V4M12.5 16.5 16 20l3.5-3.5" />
-  </Svg>
-);
 const ChevronIcon = ({ open }: { open: boolean }) => (
   <Svg size={14} {...stroke} strokeWidth={2}>
     <path d={open ? "M6 9l6 6 6-6" : "M9 6l6 6-6 6"} />
@@ -145,6 +141,7 @@ export function SeriesPage() {
   // "Capitoli letti in fondo" nelle Impostazioni: i letti stanno in una riga chiusa in cima
   const [listMode] = useState(getChapterListMode);
   const [readOpen, setReadOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   // Conferma prima di scaricare i prossimi capitoli
   const [confirmDownload, setConfirmDownload] = useState(false);
   // Messaggio breve in basso (es. "Link copiato")
@@ -503,11 +500,15 @@ export function SeriesPage() {
       {tab === "chapters" && (
         <div className={selecting ? "is-selecting" : undefined}>
           <div className="sd-filters">
-            {FILTERS.map((f) => (
-              <button key={f.id} className="sd-chip" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
-                {f.label}
-              </button>
-            ))}
+            <button
+              className={`sd-filter-btn${filter !== "all" || newestFirst ? " is-on" : ""}`}
+              onClick={() => setFiltersOpen(true)}
+              aria-haspopup="dialog"
+            >
+              <Icon name="filter" size={16} />
+              {filter === "all" ? "Filtri" : FILTERS.find((f) => f.id === filter)?.label}
+              {newestFirst && <span className="sd-filter-extra">· dall'ultimo</span>}
+            </button>
             <span className="sd-spacer" />
             <button
               className={`sd-tool${selecting ? " is-on" : ""}`}
@@ -516,9 +517,6 @@ export function SeriesPage() {
               aria-label={selecting ? "Chiudi la selezione" : "Seleziona più capitoli"}
             >
               <SelectIcon />
-            </button>
-            <button className="sd-tool sd-tool-end" onClick={() => setNewestFirst(!newestFirst)} aria-label="Inverti l'ordine">
-              <SortIcon />
             </button>
           </div>
 
@@ -583,6 +581,39 @@ export function SeriesPage() {
             setReloadKey((k) => k + 1);
           }}
           onClose={() => setSourceOpen(false)}
+        />
+      )}
+
+      {filtersOpen && (
+        <OptionsSheet
+          title="Capitoli"
+          onClose={() => setFiltersOpen(false)}
+          groups={[
+            {
+              title: "Mostra",
+              value: filter,
+              choices: FILTERS.map((f) => ({
+                id: f.id,
+                label: f.label,
+                hint:
+                  f.id === "unread"
+                    ? `${chapters.length - readCount} capitoli`
+                    : f.id === "downloaded"
+                      ? `${chapters.filter((c) => downloaded.has(c.id)).length} capitoli`
+                      : `${chapters.length} capitoli`,
+              })),
+              onPick: (v) => setFilter(v as Filter),
+            },
+            {
+              title: "Ordine",
+              value: newestFirst ? "last" : "first",
+              choices: [
+                { id: "first", label: "Dal primo capitolo" },
+                { id: "last", label: "Dall'ultimo capitolo" },
+              ],
+              onPick: (v) => setNewestFirst(v === "last"),
+            },
+          ]}
         />
       )}
 

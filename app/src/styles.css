@@ -4478,3 +4478,49 @@ button.settings-row:active {
 .sd-read .sd-volume {
   padding-left: 24px;
 }
+/* Pulsante Filtri al posto dei tre filtri: mostra quello scelto quando non è "Tutti" */
+.sd-filter-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: none;
+  color: #c3c7cf;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.sd-filter-btn.is-on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.sd-filter-extra {
+  font-weight: 500;
+}
+/* Capitoli di un volume aperto: su un fondo appena più chiaro e rientrati, così non si confondono coi volumi */
+.sd-chapters {
+  margin: 0 calc(-1 * var(--pad));
+  padding: 0 var(--pad) 0 calc(var(--pad) + 22px);
+  border-top: 0;
+  background: #1a1c20;
+}
+.sd-chapter:last-child {
+  border-bottom: 0;
+}
+.sd-volume.is-open {
+  border-bottom: 1px solid var(--line);
+}
+.sd-chapter-title {
+  font-weight: 400;
+  color: #d5d8dd;
+}
+.sd-chapter.is-current .sd-chapter-title {
+  color: var(--text);
+}
+.sd-volume.is-open .sd-volume-head {
+  border-bottom: 1px solid var(--line);
+}
