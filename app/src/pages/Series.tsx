@@ -474,7 +474,8 @@ export function SeriesPage() {
       )}
 
       <div ref={tabsAnchor} aria-hidden="true" />
-      <div className="sd-tabs" role="tablist" aria-label="Sezioni della serie">
+      <div className="sd-tabs">
+        <div className="sd-tabs-scroll" role="tablist" aria-label="Sezioni della serie">
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -495,59 +496,59 @@ export function SeriesPage() {
             {t.label}
           </button>
         ))}
+        </div>
+        {tab === "chapters" && (
+          <div className="sd-tabs-tools">
+              <button
+                className={`sd-square${filter !== "all" || newestFirst ? " is-on" : ""}`}
+                onClick={() => setFiltersOpen(true)}
+                aria-haspopup="dialog"
+                aria-label={
+                  filter === "all" && !newestFirst
+                    ? "Filtri"
+                    : `Filtri: ${FILTERS.find((f) => f.id === filter)?.label}${newestFirst ? ", dall'ultimo" : ""}`
+                }
+              >
+                <Icon name="filter" size={18} />
+              </button>
+              <button
+                className={`sd-square${selecting ? " is-on" : ""}`}
+                onClick={() => (selecting ? setSelected(null) : startSelection())}
+                aria-pressed={selecting}
+                aria-label={selecting ? "Chiudi la selezione" : "Seleziona più capitoli"}
+              >
+                <SelectIcon />
+              </button>
+          </div>
+        )}
       </div>
 
       {tab === "chapters" && (
         <div className={selecting ? "is-selecting" : undefined}>
-          {/* Avanzamento della serie, che apre i già letti, con filtri e selezione accanto */}
+          {/* Avanzamento della serie */}
           <div className="sd-bar">
-            {split && doneVolumes.length > 0 ? (
-              <button className="sd-bar-progress" onClick={() => setReadOpen(!readOpen)} aria-expanded={readOpen}>
-                <ProgressText
-                  read={readCount}
-                  total={chapters.length}
-                  more={readOpen ? "Nascondi" : byArcs ? "Mostra le lette" : "Mostra i letti"}
-                />
-              </button>
-            ) : (
-              <div className="sd-bar-progress">
-                <ProgressText read={readCount} total={chapters.length} />
-              </div>
-            )}
-            <button
-              className={`sd-square${filter !== "all" || newestFirst ? " is-on" : ""}`}
-              onClick={() => setFiltersOpen(true)}
-              aria-haspopup="dialog"
-              aria-label={
-                filter === "all" && !newestFirst
-                  ? "Filtri"
-                  : `Filtri: ${FILTERS.find((f) => f.id === filter)?.label}${newestFirst ? ", dall'ultimo" : ""}`
-              }
-            >
-              <Icon name="filter" size={18} />
-            </button>
-            <button
-              className={`sd-square${selecting ? " is-on" : ""}`}
-              onClick={() => (selecting ? setSelected(null) : startSelection())}
-              aria-pressed={selecting}
-              aria-label={selecting ? "Chiudi la selezione" : "Seleziona più capitoli"}
-            >
-              <SelectIcon />
-            </button>
+            <div className="sd-bar-progress">
+              <ProgressText read={readCount} total={chapters.length} />
+            </div>
           </div>
 
           {split ? (
             <>
-              {/* I capitoli già letti stanno in un'unica riga in cima, chiusa all'inizio */}
-              {readOpen && doneVolumes.length > 0 && (
-                <section className="sd-read" aria-label={byArcs ? "Saghe già lette" : readLabel(doneVolumes, volumeStats)}>
-                  {ordered(doneVolumes).map((v) => renderVolume(v, `r:${v.name}`))}
-                </section>
-              )}
               {unreadVolumes.length > 0 ? (
                 ordered(unreadVolumes).map((v) => renderVolume(v, `u:${v.name}`))
               ) : (
                 <p className="notice">Hai letto tutti i capitoli disponibili.</p>
+              )}
+              {/* I già letti stanno in fondo, dietro una riga chiusa all'inizio */}
+              {doneVolumes.length > 0 && (
+                <section className="sd-read">
+                  <button className="sd-read-toggle" onClick={() => setReadOpen(!readOpen)} aria-expanded={readOpen}>
+                    <ChevronIcon open={readOpen} />
+                    <span>{byArcs ? `${doneVolumes.length} ${doneVolumes.length === 1 ? "saga letta" : "saghe lette"}` : readLabel(doneVolumes, volumeStats)}</span>
+                    <b>{readOpen ? "Nascondi" : "Mostra"}</b>
+                  </button>
+                  {readOpen && ordered(doneVolumes).map((v) => renderVolume(v, `r:${v.name}`))}
+                </section>
               )}
             </>
           ) : shown.length === 0 ? (

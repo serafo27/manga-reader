@@ -4081,7 +4081,7 @@ button.settings-row:active {
   border-bottom: 1px solid var(--line);
   background: var(--bg);
 }
-.sd-tabs button {
+.sd-tabs-scroll button {
   height: 44px;
   padding: 0;
   border: 0;
@@ -4092,7 +4092,7 @@ button.settings-row:active {
   font-size: 14px;
   font-weight: 600;
 }
-.sd-tabs button[aria-selected="true"] {
+.sd-tabs-scroll button[aria-selected="true"] {
   border-bottom-color: var(--accent);
   color: var(--text);
   font-weight: 700;
@@ -4823,7 +4823,7 @@ button.settings-row:active {
   width: 46px;
   height: 46px;
 }
-.sd-tabs button {
+.sd-tabs-scroll button {
   height: 42px;
   font-size: 13px;
 }
@@ -4889,4 +4889,97 @@ button.settings-row:active {
 }
 .sd-chapters {
   padding-left: calc(var(--pad) + 18px);
+}
+
+/* Schede che scorrono in orizzontale, con filtri e selezione fissi a destra */
+.sd-tabs {
+  display: flex;
+  align-items: center;
+}
+.sd-tabs-scroll {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.sd-tabs-scroll::-webkit-scrollbar {
+  display: none;
+}
+.sd-tabs-scroll button {
+  flex: none;
+  padding: 0 14px;
+  white-space: nowrap;
+}
+.sd-tabs-scroll button:first-child {
+  margin-left: calc(var(--pad) - 14px);
+}
+.sd-tabs-tools {
+  flex: none;
+  display: flex;
+  gap: 6px;
+  padding: 0 var(--pad) 0 8px;
+}
+.sd-tabs-tools .sd-square {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+}
+.sd-bar {
+  height: 46px;
+}
+/* Riga dei già letti, in fondo alla lista */
+.sd-read-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: var(--dim);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+}
+.sd-read-toggle > svg {
+  flex: none;
+  color: var(--faint);
+}
+.sd-read-toggle span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sd-read-toggle b {
+  color: var(--accent);
+  font-weight: 600;
+}
+/* Le schede sfumano sul bordo destro: si capisce che scorrono */
+.sd-tabs-scroll {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+}
+.sd-tabs-scroll button:last-child {
+  margin-right: 20px;
+}
+/* Avanzamento su una sola riga: scritta e barra affiancate */
+.sd-bar .sd-bar-progress {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  margin-right: 0;
+}
+.sd-bar .sd-bar-line {
+  flex: none;
+}
+.sd-bar .sd-progress-bar {
+  flex: 1;
+  width: auto;
 }
