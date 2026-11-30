@@ -4983,3 +4983,70 @@ button.settings-row:active {
   flex: 1;
   width: auto;
 }
+
+/* ---------- Migliora le pagine: intensità nelle opzioni e confronto tenendo premuto ---------- */
+.enhance-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #1a1c20;
+}
+.enhance-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--dim);
+}
+.enhance-label svg {
+  color: var(--accent);
+}
+.enhance-box .direction {
+  background: var(--bg);
+}
+.enhance-hint {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--dim);
+}
+.enhance-hint b {
+  color: #c3c7cf;
+}
+.enhance-btn {
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+.reader .icon-btn.enhance-btn.is-peeking {
+  border-radius: 22px;
+  background: #26313f;
+  box-shadow: 0 0 0 3px rgb(124 184 255 / 0.35);
+}
+.enhance-peek {
+  position: fixed;
+  top: calc(var(--safe-t) + 66px);
+  left: 50%;
+  z-index: 6;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 18px;
+  background: #26292e;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.45);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.enhance-peek span {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--dim);
+}

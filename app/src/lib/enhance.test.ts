@@ -58,4 +58,19 @@ describe("migliora le pagine", () => {
     expect(upscaleFactor(1600, 2400, 1170)).toBe(1);
     expect(upscaleFactor(800, 12000, 1600)).toBe(1);
   });
+
+  it("Leggero non tocca la grana, Forte sì", () => {
+    const w = 40;
+    const h = 40;
+    const vals = Array.from({ length: w * h }, (_, p) => (p % w < 4 ? 30 : 230 + ((p * 7919) % 7) - 3));
+    const spread = (x: Uint8ClampedArray) => {
+      const v = Array.from({ length: 100 }, (_, k) => at(x, (20 + Math.floor(k / 10)) * w + 20 + (k % 10)));
+      return Math.max(...v) - Math.min(...v);
+    };
+    const light = gray(vals);
+    const strong = gray(vals);
+    enhancePage(light, w, h, { scale: 1, strong: false });
+    enhancePage(strong, w, h, { scale: 1, strong: true });
+    expect(spread(strong)).toBeLessThan(spread(light));
+  });
 });

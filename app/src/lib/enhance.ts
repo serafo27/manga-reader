@@ -3,7 +3,7 @@
 // Il lavoro pesante si fa in un worker (enhance.worker.ts); qui ci sono i calcoli sui pixel e il
 // collegamento con il lettore.
 import { useEffect, useRef, useState } from "react";
-import { getConfig } from "./config";
+import { getConfig, type EnhanceLevel } from "./config";
 
 export { enhancePage, isGrayscale, upscaleFactor } from "./enhancePixels";
 
@@ -22,7 +22,7 @@ function readableUrl(src: string): string {
 let worker: Worker | null = null;
 let nextId = 0;
 const waiting = new Map<number, { ok: (b: Blob) => void; fail: (e: Error) => void }>();
-function enhanceInWorker(url: string, targetWidth: number): Promise<Blob> {
+function enhanceInWorker(url: string, targetWidth: number, strong: boolean): Promise<Blob> {
   if (!worker) {
     worker = new Worker(new URL("./enhance.worker.ts", import.meta.url), { type: "module" });
     worker.onmessage = (e: MessageEvent<{ id: number; blob?: Blob; error?: string }>) => {
@@ -36,7 +36,7 @@ function enhanceInWorker(url: string, targetWidth: number): Promise<Blob> {
   const id = nextId++;
   return new Promise((ok, fail) => {
     waiting.set(id, { ok, fail });
-    worker!.postMessage({ id, url, targetWidth });
+    worker!.postMessage({ id, url, targetWidth, strong });
   });
 }
 
@@ -46,14 +46,19 @@ const EMPTY = new Map<string, string>();
  * Versioni migliorate delle pagine, a partire da quella che stai leggendo e dalle successive.
  * Finché una pagina non è pronta si mostra l'originale.
  */
-export function useEnhancedPages(sources: string[], on: boolean, page: number): Map<string, string> {
+export function useEnhancedPages(sources: string[], level: EnhanceLevel, page: number): Map<string, string> {
+  const on = level !== "off";
   const [ready, setReady] = useState<Map<string, string>>(EMPTY);
   const cache = useRef(new Map<string, string>());
   const started = useRef(new Set<string>());
   const queue = useRef<string[]>([]);
   const busy = useRef(false);
+  // Cambia a ogni nuovo capitolo o livello: le elaborazioni ancora in corso vengono scartate
+  const epoch = useRef(0);
+  const levelNow = useRef(level);
+  levelNow.current = level;
 
-  // Nuovo capitolo: si libera tutto
+  // Nuovo capitolo o nuovo livello: si libera tutto e si ricomincia
   useEffect(() => {
     const c = cache.current;
     const s = started.current;
@@ -62,9 +67,10 @@ export function useEnhancedPages(sources: string[], on: boolean, page: number): 
       c.clear();
       s.clear();
       queue.current = [];
+      epoch.current++;
       setReady(EMPTY);
     };
-  }, [sources]);
+  }, [sources, level]);
 
   useEffect(() => {
     if (!on || sources.length === 0) return;
@@ -73,7 +79,6 @@ export function useEnhancedPages(sources: string[], on: boolean, page: number): 
     const wanted = order.filter((i) => i >= 0 && i < sources.length).map((i) => sources[i]);
     queue.current = [...wanted.filter((s) => !started.current.has(s)), ...queue.current.filter((s) => !wanted.includes(s))];
     const target = Math.round(Math.min(window.innerWidth, 1200) * (window.devicePixelRatio || 1));
-    const list = sources;
     const pump = async () => {
       if (busy.current) return;
       busy.current = true;
@@ -81,10 +86,11 @@ export function useEnhancedPages(sources: string[], on: boolean, page: number): 
         const src = queue.current.shift()!;
         if (started.current.has(src)) continue;
         started.current.add(src);
+        const at = epoch.current;
         try {
-          const blob = await enhanceInWorker(readableUrl(src), target);
-          // Nel frattempo si è passati a un altro capitolo
-          if (!list.includes(src) || !started.current.has(src)) continue;
+          const blob = await enhanceInWorker(readableUrl(src), target, levelNow.current === "strong");
+          // Nel frattempo si è passati a un altro capitolo o livello
+          if (at !== epoch.current) continue;
           cache.current.set(src, URL.createObjectURL(blob));
           setReady(new Map(cache.current));
         } catch {
@@ -94,7 +100,7 @@ export function useEnhancedPages(sources: string[], on: boolean, page: number): 
       busy.current = false;
     };
     void pump();
-  }, [on, sources, page]);
+  }, [on, level, sources, page]);
 
   return on ? ready : EMPTY;
 }
