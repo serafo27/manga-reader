@@ -161,6 +161,12 @@ export async function setInLibrary(series: Series, inLibrary: boolean): Promise<
   changed();
 }
 
+/** Rimette una serie com'era (per annullare "Togli dalla libreria" senza perdere la data di aggiunta) */
+export async function restoreSeriesRecord(rec: SeriesRecord): Promise<void> {
+  await (await db()).put("series", rec);
+  changed();
+}
+
 export async function setPaused(id: string, paused: boolean): Promise<void> {
   const d = await db();
   const rec = await d.get("series", id);
@@ -258,6 +264,57 @@ export async function setChaptersRead(seriesId: string, chapterIds: string[], is
     updatedAt: prev?.updatedAt ?? Date.now(),
     read: [...read],
   });
+  await tx.done;
+  changed();
+}
+
+/** Com'erano progresso e pagina di un capitolo, per annullare "Segna come non letto" */
+export interface ChapterSnapshot {
+  progress?: ProgressRecord;
+  position?: PositionRecord;
+}
+
+/**
+ * Un capitolo aperto solo per curiosità: si dimentica la pagina raggiunta e torna da leggere. Se era il punto
+ * di lettura della serie, il punto torna al capitolo letto prima; senza altri capitoli la serie esce da Riprendi.
+ */
+export async function markChapterUnread(seriesId: string, chapterId: string): Promise<ChapterSnapshot> {
+  const d = await db();
+  const tx = d.transaction(["progress", "positions"], "readwrite");
+  const progress = tx.objectStore("progress");
+  const positions = tx.objectStore("positions");
+  const prev = await progress.get(seriesId);
+  const position = await positions.get(chapterId);
+  if (position) await positions.delete(chapterId);
+  if (prev) {
+    const read = prev.read.filter((id) => id !== chapterId);
+    if (prev.chapterId !== chapterId) {
+      await progress.put({ ...prev, read });
+    } else {
+      const others = (await positions.index("bySeries").getAll(seriesId)).sort((a, b) => b.updatedAt - a.updatedAt);
+      const back = others[0];
+      if (back) {
+        await progress.put({ ...prev, chapterId: back.chapterId, page: back.page, pageCount: back.pageCount, updatedAt: back.updatedAt, read });
+      } else if (read.length) {
+        // Restano i capitoli segnati come letti, ma nessun punto di lettura
+        await progress.put({ ...prev, page: 0, pageCount: 0, read });
+      } else {
+        await progress.delete(seriesId);
+      }
+    }
+  }
+  await tx.done;
+  changed();
+  return { progress: prev, position };
+}
+
+/** Rimette progresso e pagina com'erano prima di markChapterUnread */
+export async function restoreChapter(seriesId: string, snap: ChapterSnapshot): Promise<void> {
+  const d = await db();
+  const tx = d.transaction(["progress", "positions"], "readwrite");
+  if (snap.progress) await tx.objectStore("progress").put(snap.progress);
+  else await tx.objectStore("progress").delete(seriesId);
+  if (snap.position) await tx.objectStore("positions").put(snap.position);
   await tx.done;
   changed();
 }

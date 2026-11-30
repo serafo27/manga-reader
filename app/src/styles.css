@@ -3793,3 +3793,82 @@ button.settings-row:active {
 .release-lang.lang-other {
   color: var(--dim);
 }
+
+/* Menu della copertina tenuta premuta nella home (components/CoverMenu.tsx) */
+.cover-menu-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.cover-menu-head > img,
+.cover-menu-head > span:first-child {
+  flex: none;
+  width: 44px;
+  height: 62px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: var(--surface-2);
+}
+.cover-menu-head > span:last-child {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.cover-menu-head b {
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.cover-menu-head > span:last-child > span {
+  font-size: 13px;
+  color: var(--dim);
+}
+.cover-menu-list {
+  display: grid;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--surface);
+}
+.cover-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 52px;
+  padding: 8px 16px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+}
+.cover-menu-item:first-child {
+  border-top: 0;
+}
+.cover-menu-item svg {
+  flex: none;
+  color: var(--dim);
+}
+.cover-menu-item > span {
+  display: grid;
+  gap: 2px;
+}
+.cover-menu-item small {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--dim);
+}
+.cover-menu-item.is-danger,
+.cover-menu-item.is-danger svg {
+  color: #f07a6e;
+}
+/* Tenendo premuta una copertina non deve apparire il menu del sistema né la selezione del testo */
+.resume-section a,
+.page .grid .series-card,
+.series-list .series-row {
+  -webkit-touch-callout: none;
+  user-select: none;
+}

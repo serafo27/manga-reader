@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { imageSrc } from "../lib/mangadex";
+import type { LongPressHandlers } from "../lib/longPress";
 import type { SourceId } from "../lib/mangaworld";
 
 interface Props {
@@ -18,6 +19,8 @@ interface Props {
   /** Lingue e fonti (la preferita, poi "+N"): in basso sulla copertina */
   langs?: string[];
   sources?: SourceId[];
+  /** Pressione prolungata (menu della copertina) */
+  press?: LongPressHandlers;
 }
 
 const SRC = { mw: "MW", md: "MD" } as const;
@@ -43,10 +46,10 @@ export function CoverTags({ langs, sources }: { langs?: string[]; sources?: Sour
   );
 }
 
-export function SeriesCard({ id, slug, title, cover, meta, progress, row = false, badge, langs, sources }: Props) {
+export function SeriesCard({ id, slug, title, cover, meta, progress, row = false, badge, langs, sources, press }: Props) {
   if (row) {
     return (
-      <Link className="series-row" to={`/series/${id}/${slug}`}>
+      <Link className="series-row" to={`/series/${id}/${slug}`} {...press}>
         <div className="cover">
           {cover && <img src={imageSrc(cover)} alt="" loading="lazy" decoding="async" />}
           {badge && <span className="cover-badge">{badge}</span>}
@@ -67,7 +70,7 @@ export function SeriesCard({ id, slug, title, cover, meta, progress, row = false
     );
   }
   return (
-    <Link className="series-card" to={`/series/${id}/${slug}`}>
+    <Link className="series-card" to={`/series/${id}/${slug}`} {...press}>
       <div className="cover">
         {cover && <img src={imageSrc(cover)} alt="" loading="lazy" decoding="async" />}
         {badge && <span className="cover-badge">{badge}</span>}

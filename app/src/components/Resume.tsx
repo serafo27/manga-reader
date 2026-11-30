@@ -1,6 +1,7 @@
 // La sezione "Riprendi" della libreria: le ultime serie lette, in due stili a scelta nelle impostazioni
 import { Link } from "react-router-dom";
 import type { ResumeStyle } from "../lib/config";
+import type { LongPressHandlers } from "../lib/longPress";
 import { imageSrc } from "../lib/mangadex";
 
 export interface ResumeItem {
@@ -14,6 +15,7 @@ export interface ResumeItem {
   page: number;
   /** Quota della serie letta, da 0 a 1 */
   ratio: number;
+  pageCount: number;
   updatedAt: number;
 }
 
@@ -48,7 +50,16 @@ function Progress({ ratio }: { ratio: number }) {
   );
 }
 
-export function Resume({ items, style }: { items: ResumeItem[]; style: ResumeStyle }) {
+export function Resume({
+  items,
+  style,
+  press = () => ({}),
+}: {
+  items: ResumeItem[];
+  style: ResumeStyle;
+  /** Pressione prolungata su una voce (menu della copertina) */
+  press?: (r: ResumeItem) => LongPressHandlers | Record<string, never>;
+}) {
   if (items.length === 0) return null;
 
   if (style === "carousel") {
@@ -60,7 +71,7 @@ export function Resume({ items, style }: { items: ResumeItem[]; style: ResumeSty
         <ul className="resume-carousel">
           {items.map((r) => (
             <li key={r.id}>
-              <Link className="resume-card" to={readUrl(r)}>
+              <Link className="resume-card" to={readUrl(r)} {...press(r)}>
                 <Cover className="resume-card-cover" src={r.cover} />
                 <span className="resume-card-body">
                   <span className="resume-title">{r.title}</span>
@@ -84,7 +95,7 @@ export function Resume({ items, style }: { items: ResumeItem[]; style: ResumeSty
       <h2 className="resume-kicker" id="resume-title">
         Riprendi
       </h2>
-      <Link className="resume-featured" to={readUrl(first)}>
+      <Link className="resume-featured" to={readUrl(first)} {...press(first)}>
         <Cover className="resume-featured-cover" src={first.cover} />
         <span className="resume-card-body">
           <span className="resume-title resume-title-big">{first.title}</span>
@@ -98,7 +109,7 @@ export function Resume({ items, style }: { items: ResumeItem[]; style: ResumeSty
       {others.length > 0 && (
         <div className="resume-others">
           {others.map((r) => (
-            <Link key={r.id} className="resume-mini" to={readUrl(r)}>
+            <Link key={r.id} className="resume-mini" to={readUrl(r)} {...press(r)}>
               <Cover className="resume-mini-cover" src={r.cover} />
               <span className="resume-mini-body">
                 <span className="resume-mini-title">{r.title}</span>

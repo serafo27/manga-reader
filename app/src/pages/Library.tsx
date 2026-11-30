@@ -15,6 +15,9 @@ import { useDb } from "../lib/hooks";
 import { oneOf, readSession, writeSession } from "../lib/session";
 import { allChapters, type Series } from "../lib/mangaworld";
 import { BookmarkList } from "./Series";
+import { CoverMenu, type CoverMenuTarget } from "../components/CoverMenu";
+import { markChapterUnread, restoreChapter, restoreSeriesRecord, setInLibrary } from "../lib/db";
+import { useLongPress } from "../lib/longPress";
 
 /** Capitoli nuovi ancora da leggere */
 function newCount(rec: SeriesRecord, progress?: ProgressRecord): number {
@@ -100,7 +103,50 @@ export function Library() {
   }, [data]);
   const libraryIds = useMemo(() => new Set((data ?? []).map((s) => s.id)), [data]);
 
+  // Tenendo premuta una copertina si apre il suo menu; dopo un'azione, un messaggio con "Annulla"
+  const [menu, setMenu] = useState<CoverMenuTarget | null>(null);
+  const [undo, setUndo] = useState<{ message: string; run: () => Promise<void> } | null>(null);
+  const press = useLongPress((id: string) => openMenu(id));
+  useEffect(() => {
+    if (!undo) return;
+    const t = setTimeout(() => setUndo(null), 5000);
+    return () => clearTimeout(t);
+  }, [undo]);
+
   if (!data) return null;
+  const byId = new Map(data.map((s) => [s.id, s]));
+
+  /** Cosa mostra il menu di una serie: il punto di lettura, se c'è */
+  const targetOf = (id: string): CoverMenuTarget | undefined => {
+    const s = byId.get(id);
+    if (!s) return undefined;
+    const p = s.progress;
+    const current = p && p.pageCount > 0 ? readingInfo(s.series, p).current : undefined;
+    return {
+      id: s.id,
+      slug: s.series.slug,
+      title: s.series.title,
+      cover: s.series.cover,
+      chapterId: current?.id,
+      chapterTitle: current?.title,
+      page: current ? p?.page : undefined,
+      pageCount: current ? p?.pageCount : undefined,
+    };
+  };
+  const openMenu = (id: string) => setMenu(targetOf(id) ?? null);
+
+  const unread = async (t: CoverMenuTarget) => {
+    if (!t.chapterId) return;
+    const snap = await markChapterUnread(t.id, t.chapterId);
+    setUndo({ message: `${t.chapterTitle ?? "Capitolo"} segnato come non letto`, run: () => restoreChapter(t.id, snap) });
+  };
+  const remove = async (t: CoverMenuTarget) => {
+    const s = byId.get(t.id);
+    if (!s) return;
+    const { progress: _progress, ...rec } = s;
+    await setInLibrary(s.series, false);
+    setUndo({ message: "Tolta dalla libreria", run: () => restoreSeriesRecord(rec) });
+  };
   const showWelcome = welcome || data.length === 0;
 
   // Scaffale di ogni serie, quante per scaffale, e cosa mostrare con filtro, ricerca e ordine scelti
@@ -131,6 +177,7 @@ export function Library() {
       chapterId: p.chapterId,
       chapterTitle: info.current.title,
       page: p.page,
+      pageCount: p.pageCount,
       ratio: info.ratio ?? 0,
       updatedAt: p.updatedAt,
     });
@@ -146,7 +193,7 @@ export function Library() {
         </Link>
       </header>
 
-      {recent.length > 0 && <Resume items={recent} style={getResumeStyle()} />}
+      {recent.length > 0 && <Resume items={recent} style={getResumeStyle()} press={(r) => press(r.id)} />}
 
       {showWelcome && <Welcome libraryIds={libraryIds} />}
 
@@ -248,6 +295,7 @@ export function Library() {
                           progress={info.ratio}
                           row={view === "list"}
                           badge={nuovi ? `${nuovi} ${nuovi === 1 ? "nuovo" : "nuovi"}` : undefined}
+                          press={press(s.id)}
                         />
                       );
                     })}
@@ -258,6 +306,22 @@ export function Library() {
           }}
         />
       </div>
+
+      {menu && <CoverMenu target={menu} onClose={() => setMenu(null)} onUnread={unread} onRemove={remove} />}
+
+      {undo && (
+        <div className="toast toast-action" role="status">
+          <span>{undo.message}</span>
+          <button
+            onClick={() => {
+              void undo.run();
+              setUndo(null);
+            }}
+          >
+            Annulla
+          </button>
+        </div>
+      )}
 
       {options && (
         <OptionsSheet
