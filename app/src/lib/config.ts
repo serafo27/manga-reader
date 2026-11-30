@@ -53,7 +53,7 @@ interface StoredPrefs extends ReadingPrefs {
 }
 
 const PREFS_KEY = "tankobon.prefs";
-const DEFAULT_PREFS: ReadingPrefs = { readerMode: "vertical", rtl: true };
+const DEFAULT_PREFS: ReadingPrefs = { readerMode: "paged", rtl: false };
 
 function readPrefs(): StoredPrefs {
   try {
