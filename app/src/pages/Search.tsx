@@ -18,6 +18,7 @@ import {
   type SearchResult,
   type SeriesSummary,
 } from "../lib/mangaworld";
+import { imageSrc } from "../lib/mangadex";
 
 type FilterKey = (typeof ARCHIVE_FILTERS)[number];
 
@@ -244,7 +245,7 @@ export function SearchPage() {
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => openSeries(s)}
               >
-                {s.cover ? <img className="suggestion-thumb" src={s.cover} alt="" /> : <span className="suggestion-thumb" />}
+                {s.cover ? <img className="suggestion-thumb" src={imageSrc(s.cover)} alt="" /> : <span className="suggestion-thumb" />}
                 <span className="suggestion-body">
                   <span className="suggestion-title">
                     <Highlight text={s.title} query={suggest.query} />

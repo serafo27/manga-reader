@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { loadHome } from "../lib/home";
 import { useAsync } from "../lib/hooks";
 import type { CollectionCard, TrendPeriod } from "../lib/mangaworld";
+import { imageSrc } from "../lib/mangadex";
 
 const PERIODS: { id: TrendPeriod; label: string }[] = [
   { id: "day", label: "Oggi" },
@@ -39,7 +40,7 @@ export function Rankings() {
           <div className="hot-rail" onScroll={onHotScroll}>
             {hot.map((h) => (
               <Link key={`${h.id}-${h.rank}`} className="hot-card" to={`/series/${h.id}/${h.slug}`}>
-                {h.cover ? <img className="hot-cover" src={h.cover} alt="" loading="lazy" decoding="async" /> : <span className="hot-cover" />}
+                {h.cover ? <img className="hot-cover" src={imageSrc(h.cover)} alt="" loading="lazy" decoding="async" /> : <span className="hot-cover" />}
                 <span className="hot-body">
                   <span className="hot-rank">#{h.rank} di tendenza</span>
                   <strong>{h.title}</strong>
@@ -76,7 +77,7 @@ export function Rankings() {
             <li key={s.id}>
               <Link className="rank-row" to={`/series/${s.id}/${s.slug}`}>
                 <span className={`rank-num${s.rank === 1 ? " is-first" : ""}`}>{s.rank}</span>
-                {s.cover ? <img className="rank-cover" src={s.cover} alt="" loading="lazy" decoding="async" /> : <span className="rank-cover" />}
+                {s.cover ? <img className="rank-cover" src={imageSrc(s.cover)} alt="" loading="lazy" decoding="async" /> : <span className="rank-cover" />}
                 <span className="rank-body">
                   <strong>{s.title}</strong>
                   <span>{[s.type, s.views && `${s.views} letture`].filter(Boolean).join(" · ")}</span>
@@ -114,7 +115,7 @@ export function CollectionTile({ c }: { c: CollectionCard }) {
     <Link className="coll-tile" to={`/catalog/collections/${c.slug}`}>
       <span className="coll-covers" aria-hidden="true">
         {c.covers.slice(0, 3).map((src) => (
-          <img key={src} src={src} alt="" loading="lazy" decoding="async" />
+          <img key={src} src={imageSrc(src)} alt="" loading="lazy" decoding="async" />
         ))}
       </span>
       <strong>{c.title}</strong>

@@ -7,6 +7,7 @@ import { Sheet } from "../components/Sheet";
 import { allDownloads, allProgress, allSeriesRecords, type DownloadRecord } from "../lib/db";
 import { cancel, clearErrors, formatBytes, storageEstimate } from "../lib/downloads";
 import { useAsync, useDb, useQueue } from "../lib/hooks";
+import { imageSrc } from "../lib/mangadex";
 
 type DownloadSort = "recent" | "size" | "title";
 const SORTS: { id: DownloadSort; label: string }[] = [
@@ -134,7 +135,7 @@ export function Downloads() {
           {sortGroups(groups, sort).map((g) => (
             <li key={g.seriesId}>
               <Link className="dl-series-row" to={`/downloads/${g.seriesId}`}>
-                {g.cover ? <img className="dl-cover" src={g.cover} alt="" loading="lazy" /> : <span className="dl-cover" />}
+                {g.cover ? <img className="dl-cover" src={imageSrc(g.cover)} alt="" loading="lazy" /> : <span className="dl-cover" />}
                 <span className="dl-series-body">
                   <strong>{g.title}</strong>
                   <span>

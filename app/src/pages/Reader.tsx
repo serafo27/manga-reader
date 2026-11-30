@@ -28,8 +28,10 @@ import {
   storeSeries,
 } from "../lib/db";
 import { pageSource } from "../lib/downloads";
+import { imageSrc } from "../lib/mangadex";
 import { useAsync, useDb, useMediaQuery } from "../lib/hooks";
-import { allChapters, fetchChapterPages, fetchSeries, type Chapter, type Series } from "../lib/mangaworld";
+import { allChapters, type Chapter, type Series } from "../lib/mangaworld";
+import { fetchChapterPages, fetchSeries } from "../lib/sources";
 import { cleanupFinished, keepAhead } from "../lib/autoDownload";
 import { useWakeLock, wakeLockSupported } from "../lib/wakeLock";
 import { useZoom } from "../lib/zoom";
@@ -85,7 +87,7 @@ async function load(id: string, slug: string, chapterId: string, askedPage: numb
 
   const originals = download?.pages ?? (await chapterPages(id, slug, chapterId));
   signal.throwIfAborted();
-  const sources = download ? await Promise.all(originals.map((p) => pageSource(p, true))) : originals;
+  const sources = download ? await Promise.all(originals.map((p) => pageSource(p, true))) : originals.map(imageSrc);
 
   // Da dove ripartire: la pagina chiesta (un segnalibro), poi quella raggiunta l'ultima volta.
   // Un capitolo finito riparte dall'inizio.

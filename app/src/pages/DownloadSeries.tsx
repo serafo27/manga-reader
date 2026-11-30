@@ -7,6 +7,7 @@ import { downloadsForSeries, getProgress, getSeriesRecord, positionsForSeries, t
 import { deleteDownload, formatBytes } from "../lib/downloads";
 import { useDb } from "../lib/hooks";
 import { allChapters } from "../lib/mangaworld";
+import { imageSrc } from "../lib/mangadex";
 
 type ChapterState = "read" | "started" | "unread";
 
@@ -83,7 +84,7 @@ export function DownloadSeries() {
       ) : (
         <>
           <div className="dl-head">
-            {record?.series.cover ? <img className="dl-head-cover" src={record.series.cover} alt="" /> : <span className="dl-head-cover" />}
+            {record?.series.cover ? <img className="dl-head-cover" src={imageSrc(record.series.cover)} alt="" /> : <span className="dl-head-cover" />}
             <div className="dl-head-body">
               <strong>{formatBytes(bytes)}</strong>
               <span>

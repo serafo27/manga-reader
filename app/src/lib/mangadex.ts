@@ -7,8 +7,11 @@ import { proxyFetch } from "./proxy";
 export const MD_API = "https://api.mangadex.org";
 const MD_UPLOADS = "https://uploads.mangadex.org";
 
-/** Solo contenuti adatti a tutti o poco espliciti (niente erotica/pornographic) */
-const RATINGS = "contentRating[]=safe&contentRating[]=suggestive";
+/**
+ * Tutto tranne il pornografico. "erotica" serve: serie molto note come Berserk sono classificate così,
+ * e su MangaWorld ci sono già.
+ */
+const RATINGS = "contentRating[]=safe&contentRating[]=suggestive&contentRating[]=erotica";
 
 export interface MdManga {
   id: string;
@@ -197,7 +200,6 @@ export async function fetchMdChapters(id: string, langs: string[], signal?: Abor
       `offset=${offset}`,
       "includes[]=scanlation_group",
       RATINGS,
-      "contentRating[]=erotica",
     ].join("&");
     const r = await mdJson<{ data: Entity<ChapterAttrs>[]; total: number }>(`/manga/${id}/feed?${q}`, signal);
     for (const e of r.data) {
@@ -246,7 +248,7 @@ export async function fetchMdCovers(ids: string[], signal?: AbortSignal): Promis
   const out = new Map<string, string>();
   for (let i = 0; i < ids.length; i += 100) {
     const part = ids.slice(i, i + 100);
-    const q = [...part.map((id) => `ids[]=${id}`), "limit=100", "includes[]=cover_art", RATINGS, "contentRating[]=erotica"].join("&");
+    const q = [...part.map((id) => `ids[]=${id}`), "limit=100", "includes[]=cover_art", RATINGS].join("&");
     const r = await mdJson<{ data: Entity<MangaAttrs>[] }>(`/manga?${q}`, signal);
     for (const e of r.data) out.set(e.id, parseMdManga(e).cover);
   }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Icon } from "../components/Icon";
@@ -17,11 +17,14 @@ import {
   type BookmarkRecord,
   type PositionRecord,
 } from "../lib/db";
-import { getChapterListMode } from "../lib/config";
+import { getChapterListMode, getSeriesSource, saveSeriesSource } from "../lib/config";
 import { cancel, enqueue } from "../lib/downloads";
 import { shareSeries } from "../lib/share";
 import { useAsync, useDb, useQueue } from "../lib/hooks";
-import { allChapters, fetchSeries, type Chapter, type Series, type Volume } from "../lib/mangaworld";
+import { allChapters, type Chapter, type Series, type Volume } from "../lib/mangaworld";
+import { fetchSeries, unlinkMd } from "../lib/sources";
+import { SourceSheet } from "../components/SourceSheet";
+import { imageSrc } from "../lib/mangadex";
 
 /** Scarica la serie dal sito e la salva; senza rete usa la copia locale */
 async function loadSeries(id: string, slug: string, signal: AbortSignal): Promise<{ series: Series; stale: boolean }> {
@@ -41,7 +44,10 @@ type Tab = "volumes" | "bookmarks";
 export function SeriesPage() {
   const { id = "", slug = "" } = useParams();
   const navigate = useNavigate();
-  const state = useAsync((signal) => loadSeries(id, slug, signal), [id, slug]);
+  // Si ricarica quando cambia la fonte scelta
+  const [reloadKey, setReloadKey] = useState(0);
+  const state = useAsync((signal) => loadSeries(id, slug, signal), [id, slug, reloadKey]);
+  const [sourceOpen, setSourceOpen] = useState(false);
   const record = useDb(() => getSeriesRecord(id), [id]);
   const progress = useDb(() => getProgress(id), [id]);
   const positions = useDb(() => positionsForSeries(id), [id]);
@@ -259,6 +265,7 @@ export function SeriesPage() {
   };
 
   return (
+    <ShowSources.Provider value={!!series.sources?.md}>
     <div className="page">
       <BackBar>
         {inLibrary && (
@@ -300,7 +307,7 @@ export function SeriesPage() {
       </BackBar>
 
       <section className="series-head">
-        {series.cover ? <img className="series-cover" src={series.cover} alt="" /> : <div className="series-cover" />}
+        {series.cover ? <img className="series-cover" src={imageSrc(series.cover)} alt="" /> : <div className="series-cover" />}
         <div className="series-info">
           <h1 className="series-title">{series.title}</h1>
           {series.author && (
@@ -327,6 +334,15 @@ export function SeriesPage() {
                 </>
               )}
               {series.genres.slice(0, 3).join(", ")}
+            </p>
+          )}
+          {series.sources?.md && series.langCounts && (
+            <p className="lang-counts" aria-label="Capitoli per lingua">
+              {Object.entries(series.langCounts).map(([l, n]) => (
+                <span key={l} className={`lang-chip lang-${l === "it" ? "it" : "other"}`}>
+                  {l.toUpperCase()} {n}
+                </span>
+              ))}
             </p>
           )}
           <div className="series-progress" aria-label={`Letti ${readCount} capitoli su ${chapters.length}`}>
@@ -375,6 +391,17 @@ export function SeriesPage() {
             <Icon name={nextToDownload.length ? "download" : "check"} size={18} />
           </button>
         </div>
+      )}
+
+      {series.sources?.mw && series.sources.md && (
+        <button className="source-row" onClick={() => setSourceOpen(true)} aria-haspopup="dialog">
+          <span className="source-row-label">Fonte</span>
+          <span className="source-row-value">
+            {{ auto: "Automatica", mw: "MangaWorld", md: "MangaDex" }[getSeriesSource(id)]}
+            {getSeriesSource(id) === "auto" && <span> · MangaWorld e MangaDex</span>}
+          </span>
+          <Icon name="chevron" size={16} />
+        </button>
       )}
 
       <div className="list-head">
@@ -439,6 +466,31 @@ export function SeriesPage() {
         <BookmarkList bookmarks={bookmarks ?? []} />
       )}
 
+      {series.sources?.md && tab === "volumes" && (
+        <p className="source-credits">
+          {series.sources.mw ? "Capitoli da MangaWorld e MangaDex." : "Dati e capitoli da MangaDex."} I capitoli di MangaDex sono tradotti
+          dai gruppi indicati.
+        </p>
+      )}
+
+      {sourceOpen && (
+        <SourceSheet
+          series={series}
+          value={getSeriesSource(id)}
+          onPick={(pref) => {
+            saveSeriesSource(id, pref);
+            setReloadKey((k) => k + 1);
+          }}
+          onUnlink={() => {
+            unlinkMd(id);
+            saveSeriesSource(id, "auto");
+            setSourceOpen(false);
+            setReloadKey((k) => k + 1);
+          }}
+          onClose={() => setSourceOpen(false)}
+        />
+      )}
+
       {confirmDownload && nextToDownload.length > 0 && (
         <ConfirmDialog
           title={nextToDownload.length === 1 ? "Scaricare il prossimo capitolo?" : `Scaricare i prossimi ${nextToDownload.length} capitoli?`}
@@ -489,6 +541,7 @@ export function SeriesPage() {
         </div>
       )}
     </div>
+    </ShowSources.Provider>
   );
 }
 
@@ -534,7 +587,7 @@ export function BookmarkList({ bookmarks, showSeries = false }: { bookmarks: Boo
       {bookmarks.map((b) => (
         <li key={b.id} className="bookmark">
           <Link className="bookmark-link" to={`/read/${b.seriesId}/${b.slug}/${b.chapterId}?page=${b.page + 1}`}>
-            <img className="bookmark-thumb" src={b.image} alt="" loading="lazy" />
+            <img className="bookmark-thumb" src={imageSrc(b.image)} alt="" loading="lazy" />
             <span className="bookmark-body">
               <span className="bookmark-title">{showSeries ? b.seriesTitle : b.chapterTitle}</span>
               <span className="bookmark-meta">
@@ -735,6 +788,10 @@ function VolumeBlock(p: VolumeProps) {
 const MONTHS = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
 
 /** "11 Novembre 2020" → "11 nov 2020", per stare sulla stessa riga del titolo */
+/** Mostrare lingua e fonte su ogni capitolo: solo per le serie con capitoli di MangaDex */
+const ShowSources = createContext(false);
+const LANGS: Record<string, string> = { it: "Italiano", en: "Inglese" };
+
 export function shortDate(date: string): string {
   const m = /^(\d{1,2})\s+([a-zà-ù]+)\s+(\d{4})$/i.exec(date.trim());
   if (!m || !MONTHS.includes(m[2].toLowerCase())) return date;
@@ -759,6 +816,7 @@ function ChapterRow(p: {
   onPick: (range: boolean) => void;
 }) {
   const { chapter: c, isRead, isDown, job, position, isCurrent, picked } = p;
+  const showSources = useContext(ShowSources);
   const selecting = picked !== null;
   const press = useLongPress(p.onLongPress);
   // La pagina raggiunta si mostra per i capitoli iniziati e non finiti
@@ -776,6 +834,12 @@ function ChapterRow(p: {
           aria-pressed={isRead}
         />
       )}
+      {c.source && showSources && (
+        <span className="chapter-src" aria-label={`${LANGS[c.lang ?? "it"] ?? c.lang}, da ${c.source === "md" ? "MangaDex" : "MangaWorld"}`}>
+          <span className={`lang-chip lang-${c.lang === "it" ? "it" : "other"}`}>{(c.lang ?? "it").toUpperCase()}</span>
+          <span className="src-chip">{c.source === "md" ? "MD" : "MW"}</span>
+        </span>
+      )}
       <button
         className="chapter-main"
         {...press.handlers}
@@ -792,7 +856,9 @@ function ChapterRow(p: {
       >
         <span className="chapter-title">{c.title}</span>
         {p.isNew && <span className="new-badge">Nuovo</span>}
-        {c.date && <span className="chapter-date">{shortDate(c.date)}</span>}
+        {(c.date || c.group) && (
+          <span className="chapter-date">{[c.group && `Tradotto da ${c.group}`, c.date && shortDate(c.date)].filter(Boolean).join(" · ")}</span>
+        )}
       </button>
       {showPage && <span className={`page-badge${isCurrent ? "" : " is-soft"}`}>Pag. {position.page + 1}</span>}
       {selecting ? null : job ? (

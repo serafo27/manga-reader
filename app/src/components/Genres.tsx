@@ -4,6 +4,7 @@ import { loadGenreStats } from "../lib/genres";
 import { useAsync } from "../lib/hooks";
 import { ALL_GENRES } from "../lib/mangaworld";
 import { thousands } from "./AzList";
+import { imageSrc } from "../lib/mangadex";
 
 /** I quattro generi con il riquadro grande */
 const FEATURED = ["romantico", "azione", "fantasy", "commedia"];
@@ -19,7 +20,7 @@ function FeaturedTile({ slug, label }: { slug: string; label: string }) {
       <span>{total !== undefined ? `${thousands(total)} serie` : stats.status === "loading" ? " " : ""}</span>
       <span className="genre-fan" aria-hidden="true">
         {(stats.data?.covers ?? []).map((src) => (
-          <img key={src} src={src} alt="" loading="lazy" decoding="async" />
+          <img key={src} src={imageSrc(src)} alt="" loading="lazy" decoding="async" />
         ))}
       </span>
     </Link>

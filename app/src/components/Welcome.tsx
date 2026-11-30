@@ -4,9 +4,11 @@ import { Link } from "react-router-dom";
 import { importBackup, parseBackup } from "../lib/backup";
 import { setInLibrary, storeSeries } from "../lib/db";
 import { useAsync } from "../lib/hooks";
-import { fetchSeries, GENRES, type TrendingItem } from "../lib/mangaworld";
+import { GENRES, type TrendingItem } from "../lib/mangaworld";
+import { fetchSeries } from "../lib/sources";
 import { Icon } from "./Icon";
 import { loadTrending } from "./Trending";
+import { imageSrc } from "../lib/mangadex";
 
 type AddState = "adding" | "error";
 
@@ -73,7 +75,7 @@ export function Welcome({ libraryIds }: { libraryIds: Set<string> }) {
                     <div className="trending-card">
                       <span className="cover">
                         <Link to={`/series/${s.id}/${s.slug}`} aria-label={s.title} className="welcome-cover-link">
-                          {s.cover && <img src={s.cover} alt="" loading="lazy" decoding="async" />}
+                          {s.cover && <img src={imageSrc(s.cover)} alt="" loading="lazy" decoding="async" />}
                         </Link>
                         <span className="trending-rank" aria-hidden="true">
                           {s.rank}

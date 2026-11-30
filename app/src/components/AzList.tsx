@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { librarySeries } from "../lib/db";
 import { useDb } from "../lib/hooks";
 import { searchArchive, type SearchResult, type SeriesSummary } from "../lib/mangaworld";
+import { imageSrc } from "../lib/mangadex";
 
 export const LETTERS = "#ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 
@@ -361,7 +362,7 @@ export function AzList({
         {heads[i] === 1 && it && <h2 className="az-letter">{letterOf(it.title)}</h2>}
         {it ? (
           <Link className="az-row" to={`/series/${it.id}/${it.slug}`}>
-            {it.cover ? <img className="az-cover" src={it.cover} alt="" loading="lazy" decoding="async" /> : <span className="az-cover" />}
+            {it.cover ? <img className="az-cover" src={imageSrc(it.cover)} alt="" loading="lazy" decoding="async" /> : <span className="az-cover" />}
             <span className="az-body">
               <strong>{it.title}</strong>
               <span>{rowMeta(it)}</span>

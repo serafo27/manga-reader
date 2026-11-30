@@ -4,7 +4,8 @@
 
 import { getConfig } from "./config";
 import { getDownload, putDownload, removeDownloadRecord, downloadsForSeries } from "./db";
-import { fetchChapterPages, type Series } from "./mangaworld";
+import { type Series } from "./mangaworld";
+import { fetchChapterPages } from "./sources";
 import { proxyFetch } from "./proxy";
 
 export const PAGES_CACHE = "mw-pages";

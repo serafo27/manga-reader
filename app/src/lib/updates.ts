@@ -3,7 +3,7 @@
 // storeSeries confronta con la copia salvata e segna i capitoli comparsi.
 
 import { librarySeries, storeSeries } from "./db";
-import { fetchSeries } from "./mangaworld";
+import { fetchSeries } from "./sources";
 
 const LAST_CHECK_KEY = "tankobon.lastUpdateCheck";
 /** Ogni quanto si ricontrolla da solo */

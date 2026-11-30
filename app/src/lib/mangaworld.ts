@@ -30,7 +30,15 @@ export interface Chapter {
   /** Numero del capitolo, quando il titolo lo dice ("Capitolo 12.5" → 12.5) */
   number: number | null;
   date?: string;
+  /** Lingua del capitolo (it, en…): i capitoli di MangaWorld sono in italiano */
+  lang?: string;
+  /** Fonte da cui arriva: MangaWorld o MangaDex */
+  source?: SourceId;
+  /** Gruppo di traduzione (MangaDex lo chiede nei crediti) */
+  group?: string;
 }
+
+export type SourceId = "mw" | "md";
 
 export interface Volume {
   name: string;
@@ -55,6 +63,12 @@ export interface Series {
   year?: string;
   /** In ordine di lettura: dal primo volume all'ultimo */
   volumes: Volume[];
+  /** Fonti della serie: MangaWorld e/o l'id della serie su MangaDex (assente per le serie salvate prima) */
+  sources?: { mw?: boolean; md?: string };
+  /** Capitoli per lingua tra quelli mostrati, es. { it: 179, en: 21 } */
+  langCounts?: Record<string, number>;
+  /** Capitoli disponibili per fonte, per il pannello "Fonte" */
+  sourceCounts?: { mw?: Record<string, number>; md?: Record<string, number> };
 }
 
 export const seriesUrl = (id: string, slug: string) => `${MW_BASE}/manga/${id}/${slug}`;

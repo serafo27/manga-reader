@@ -5,6 +5,7 @@ import { librarySeries } from "../lib/db";
 import { useDb } from "../lib/hooks";
 import { chapterNumber, type Release } from "../lib/mangaworld";
 import { releaseFeed } from "../lib/releases";
+import { imageSrc } from "../lib/mangadex";
 
 const DAY = 24 * 60 * 60 * 1000;
 const DAYS_BACK = 30;
@@ -178,7 +179,7 @@ export function Releases() {
               return (
                 <li key={r.seriesId}>
                   <Link className="release-row" to={`/read/${r.seriesId}/${r.slug}/${first.chapterId}`}>
-                    {r.cover ? <img className="release-cover" src={r.cover} alt="" loading="lazy" /> : <span className="release-cover" />}
+                    {r.cover ? <img className="release-cover" src={imageSrc(r.cover)} alt="" loading="lazy" /> : <span className="release-cover" />}
                     <span className="release-body">
                       <span className="release-title">{r.title}</span>
                       <span className={`release-chapter${mine ? " is-mine" : ""}`}>

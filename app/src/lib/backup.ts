@@ -28,6 +28,10 @@ const SETTING_KEYS = [
   "tankobon.librarySort",
   "tankobon.downloadAhead",
   "tankobon.autoDeleteRead",
+  "tankobon.langMode",
+  "tankobon.langOrder",
+  "tankobon.seriesSource",
+  "tankobon.mdLinks",
 ];
 
 export interface Backup {

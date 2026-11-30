@@ -1,6 +1,7 @@
 // La sezione "Riprendi" della libreria: le ultime serie lette, in due stili a scelta nelle impostazioni
 import { Link } from "react-router-dom";
 import type { ResumeStyle } from "../lib/config";
+import { imageSrc } from "../lib/mangadex";
 
 export interface ResumeItem {
   id: string;
@@ -32,7 +33,7 @@ export function whenRead(ts: number, now = Date.now()): string {
 }
 
 function Cover({ src, className }: { src: string; className: string }) {
-  return src ? <img className={className} src={src} alt="" /> : <span className={className} />;
+  return src ? <img className={className} src={imageSrc(src)} alt="" /> : <span className={className} />;
 }
 
 function Progress({ ratio }: { ratio: number }) {

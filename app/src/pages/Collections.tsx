@@ -5,6 +5,7 @@ import { Icon } from "../components/Icon";
 import { librarySeries } from "../lib/db";
 import { useAsync, useDb } from "../lib/hooks";
 import { fetchCollection, fetchCollections, type Collection, type CollectionCard } from "../lib/mangaworld";
+import { imageSrc } from "../lib/mangadex";
 
 // Le raccolte cambiano di rado: una richiesta per pagina finché l'app è aperta
 const listCache: { promise?: Promise<CollectionCard[]> } = {};
@@ -94,7 +95,7 @@ export function CollectionPage() {
             {c.items.map((s, i) => (
               <Link key={s.id} className="series-card" to={`/series/${s.id}/${s.slug}`}>
                 <div className="cover">
-                  {s.cover && <img src={s.cover} alt="" loading="lazy" decoding="async" />}
+                  {s.cover && <img src={imageSrc(s.cover)} alt="" loading="lazy" decoding="async" />}
                   <span className="coll-num">{i + 1}</span>
                   {library?.has(s.id) && (
                     <span className="coll-mine" role="img" aria-label="Nella tua libreria">

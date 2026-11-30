@@ -313,3 +313,83 @@ export function addRecentSearch(q: string): void {
 export function clearRecentSearches(): void {
   localStorage.removeItem(RECENT_KEY);
 }
+
+// ---------- Lingue e fonti ----------
+
+/** Lingue dei contenuti: solo italiano, italiano poi inglese, o tutte quelle scelte nelle Impostazioni */
+export type LangMode = "it" | "it-en" | "all";
+const LANG_MODES: LangMode[] = ["it", "it-en", "all"];
+
+export function getLangMode(): LangMode {
+  try {
+    const v = localStorage.getItem("tankobon.langMode") as LangMode | null;
+    return v && LANG_MODES.includes(v) ? v : "it-en";
+  } catch {
+    return "it-en";
+  }
+}
+
+export function saveLangMode(mode: LangMode): void {
+  localStorage.setItem("tankobon.langMode", mode);
+}
+
+/** Ordine delle lingue preferite (codici di MangaDex: it, en, es…) */
+export function getLangOrder(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem("tankobon.langOrder") ?? "null") as unknown;
+    if (Array.isArray(v) && v.length && v.every((x) => typeof x === "string")) return v as string[];
+  } catch {
+    // valore rovinato: si usa quello predefinito
+  }
+  return ["it", "en"];
+}
+
+export function saveLangOrder(order: string[]): void {
+  localStorage.setItem("tankobon.langOrder", JSON.stringify(order));
+}
+
+/** Le lingue da mostrare adesso, in ordine di preferenza */
+export function contentLangs(mode: LangMode = getLangMode(), order: string[] = getLangOrder()): string[] {
+  if (mode === "it") return ["it"];
+  if (mode === "it-en") return ["it", "en"];
+  return order.includes("it") ? order : ["it", ...order];
+}
+
+/** Fonte scelta per una serie presente su più siti */
+export type SourcePref = "auto" | "mw" | "md";
+
+function readMap<T>(key: string): Record<string, T> {
+  try {
+    return (JSON.parse(localStorage.getItem(key) ?? "{}") as Record<string, T>) ?? {};
+  } catch {
+    return {};
+  }
+}
+
+export function getSeriesSource(seriesId: string): SourcePref {
+  const v = readMap<SourcePref>("tankobon.seriesSource")[seriesId];
+  return v === "mw" || v === "md" ? v : "auto";
+}
+
+export function saveSeriesSource(seriesId: string, pref: SourcePref): void {
+  const all = readMap<SourcePref>("tankobon.seriesSource");
+  if (pref === "auto") delete all[seriesId];
+  else all[seriesId] = pref;
+  localStorage.setItem("tankobon.seriesSource", JSON.stringify(all));
+}
+
+/** Abbinamento di una serie di MangaWorld con MangaDex: l'id trovato, null se non c'è, "no" se separate a mano */
+export interface MdLink {
+  md: string | null | "no";
+  at: number;
+}
+
+export function getMdLink(mwId: string): MdLink | undefined {
+  return readMap<MdLink>("tankobon.mdLinks")[mwId];
+}
+
+export function saveMdLink(mwId: string, md: MdLink["md"]): void {
+  const all = readMap<MdLink>("tankobon.mdLinks");
+  all[mwId] = { md, at: Date.now() };
+  localStorage.setItem("tankobon.mdLinks", JSON.stringify(all));
+}

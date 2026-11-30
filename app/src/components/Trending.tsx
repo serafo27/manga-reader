@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { useAsync } from "../lib/hooks";
 import { loadHome } from "../lib/home";
 import { type Trending, type TrendPeriod } from "../lib/mangaworld";
+import { imageSrc } from "../lib/mangadex";
 
 const PERIODS: { id: TrendPeriod; label: string }[] = [
   { id: "day", label: "Oggi" },
@@ -46,7 +47,7 @@ export function TrendingSection() {
             <li key={s.id}>
               <Link className="trending-card" to={`/series/${s.id}/${s.slug}`}>
                 <span className="cover">
-                  {s.cover && <img src={s.cover} alt="" loading="lazy" decoding="async" />}
+                  {s.cover && <img src={imageSrc(s.cover)} alt="" loading="lazy" decoding="async" />}
                   <span className="trending-rank" aria-label={`Posizione ${s.rank}`}>
                     {s.rank}
                   </span>

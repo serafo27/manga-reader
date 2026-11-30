@@ -8,6 +8,7 @@ import { librarySeries } from "../lib/db";
 import { useDb } from "../lib/hooks";
 import { genreLabel, searchArchive, type SeriesSummary } from "../lib/mangaworld";
 import { oneOf, readSession, writeSession } from "../lib/session";
+import { imageSrc } from "../lib/mangadex";
 
 const TYPES = [
   { id: "", label: "Tutti" },
@@ -131,7 +132,7 @@ export function GenrePage() {
         {items.map((s) => (
           <Link key={s.id} className="series-card" to={`/series/${s.id}/${s.slug}`}>
             <div className="cover">
-              {s.cover && <img src={s.cover} alt="" loading="lazy" decoding="async" />}
+              {s.cover && <img src={imageSrc(s.cover)} alt="" loading="lazy" decoding="async" />}
               {s.rating && (
                 <span className="genre-rating" aria-label={`Voto ${s.rating}`}>
                   <Icon name="star" size={10} filled />

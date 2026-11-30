@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { imageSrc } from "../lib/mangadex";
 
 interface Props {
   id: string;
@@ -20,7 +21,7 @@ export function SeriesCard({ id, slug, title, cover, meta, progress, row = false
     return (
       <Link className="series-row" to={`/series/${id}/${slug}`}>
         <div className="cover">
-          {cover && <img src={cover} alt="" loading="lazy" decoding="async" />}
+          {cover && <img src={imageSrc(cover)} alt="" loading="lazy" decoding="async" />}
           {badge && <span className="cover-badge">{badge}</span>}
         </div>
         <div className="series-row-body">
@@ -41,7 +42,7 @@ export function SeriesCard({ id, slug, title, cover, meta, progress, row = false
   return (
     <Link className="series-card" to={`/series/${id}/${slug}`}>
       <div className="cover">
-        {cover && <img src={cover} alt="" loading="lazy" decoding="async" />}
+        {cover && <img src={imageSrc(cover)} alt="" loading="lazy" decoding="async" />}
         {badge && <span className="cover-badge">{badge}</span>}
       </div>
       <h3 className="series-card-title">{title}</h3>

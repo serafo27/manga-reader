@@ -7,6 +7,7 @@ import { allChapters } from "../lib/mangaworld";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Icon } from "./Icon";
 import { whenRead } from "./Resume";
+import { imageSrc } from "../lib/mangadex";
 
 const LIMIT = 60;
 
@@ -56,7 +57,7 @@ export function History() {
                 <li key={h.chapterId} className="history-item">
                   <Link className="history-row" to={`/read/${h.seriesId}/${h.series.slug}/${h.chapterId}`}>
                     {h.series.cover ? (
-                      <img className="history-cover" src={h.series.cover} alt="" loading="lazy" />
+                      <img className="history-cover" src={imageSrc(h.series.cover)} alt="" loading="lazy" />
                     ) : (
                       <span className="history-cover" />
                     )}
