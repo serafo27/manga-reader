@@ -1,8 +1,8 @@
-// Mini-proxy privato per MangaWorld.
+// Mini-proxy privato per le fonti dell'app: MangaWorld e MangaDex.
 //
-// Controlla chi chiama, inoltra la richiesta soltanto ai domini di MangaWorld e aggiunge gli
+// Controlla chi chiama, inoltra la richiesta soltanto ai domini delle fonti e aggiunge gli
 // header CORS per le origini consentite. Tutta la logica (ricerca, capitoli, pagine) vive
-// nell'app, che legge l'HTML con DOMParser.
+// nell'app: l'HTML di MangaWorld si legge con DOMParser, MangaDex risponde in JSON.
 //
 // Chi può chiamare:
 // - l'amministratore, con il token TOKEN (segreto del Worker): nessun limite, gestisce gli amici;
@@ -19,7 +19,16 @@ export interface Env {
 }
 
 /** mangaworld.<tld>, www.mangaworld.<tld> e cdn.mangaworld.<tld>: il sito cambia dominio ogni tanto */
-const HOST_RE = /^(?:www\.|cdn\.)?mangaworld\.[a-z]{2,}$/;
+const MW_RE = /^(?:www\.|cdn\.)?mangaworld\.[a-z]{2,}$/;
+/** MangaDex: API, copertine e i server delle immagini (indirizzi che cambiano, sempre *.mangadex.network) */
+const MD_RE = /^(?:api\.mangadex\.org|uploads\.mangadex\.org|[a-z0-9-]+(?:\.[a-z0-9-]+)*\.mangadex\.network)$/;
+const allowedHost = (host: string) => MW_RE.test(host) || MD_RE.test(host);
+/** Immagini: si tengono a lungo in cache e non contano nel limite giornaliero degli amici */
+const isImageHost = (host: string) =>
+  host.startsWith("cdn.") || host === "uploads.mangadex.org" || host.endsWith(".mangadex.network");
+
+/** MangaDex chiede un User-Agent che dica chi siamo */
+const MD_UA = "Tankobon/1.0 (lettore personale)";
 
 const UA =
   "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36";
@@ -75,11 +84,19 @@ function newToken(): string {
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-/** Chi sta chiamando, dal token nell'header Authorization */
+/**
+ * Chi sta chiamando, dal token nell'header Authorization. Per le immagini (copertine e pagine mostrate
+ * con <img>, che non può mandare header) il token può stare anche nel parametro t dell'indirizzo.
+ */
 async function identify(request: Request, env: Env): Promise<Caller | null> {
   const header = request.headers.get("Authorization");
-  if (!header?.startsWith("Bearer ")) return null;
-  const token = header.slice("Bearer ".length);
+  const url = new URL(request.url);
+  const token = header?.startsWith("Bearer ")
+    ? header.slice("Bearer ".length)
+    : request.method === "GET" && url.pathname === "/fetch"
+      ? url.searchParams.get("t")
+      : null;
+  if (!token) return null;
   if (await sameToken(token, env.TOKEN)) return { role: "admin", name: "Amministratore" };
   if (!env.DB) return null;
   const row = await env.DB.prepare("SELECT id, name, daily_limit FROM users WHERE token_hash = ?")
@@ -220,25 +237,28 @@ export default {
     } catch {
       return text(400, "Parametro url non valido", cors);
     }
-    if (target.protocol !== "https:" || !HOST_RE.test(target.hostname)) {
+    if (target.protocol !== "https:" || !allowedHost(target.hostname)) {
       return text(403, "Dominio non consentito", cors);
     }
 
-    if (caller.role === "user") {
+    const isImage = isImageHost(target.hostname);
+    const isMangaDex = MD_RE.test(target.hostname);
+    if (caller.role === "user" && !isImage) {
       const { ok } = await consume(env, caller.id, caller.dailyLimit);
       if (!ok) return text(429, "Limite di oggi raggiunto", cors);
     }
 
-    const isImage = target.hostname.startsWith("cdn.");
     const upstream = await fetch(target.toString(), {
-      headers: {
-        "User-Agent": UA,
-        Accept: isImage
-          ? "image/avif,image/webp,image/apng,image/*,*/*;q=0.8"
-          : "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        "Accept-Language": "it-IT,it;q=0.9,en;q=0.6",
-        Referer: `https://${target.hostname.replace(/^cdn\./, "www.")}/`,
-      },
+      headers: isMangaDex
+        ? { "User-Agent": MD_UA, Accept: isImage ? "image/*,*/*;q=0.8" : "application/json" }
+        : {
+            "User-Agent": UA,
+            Accept: isImage
+              ? "image/avif,image/webp,image/apng,image/*,*/*;q=0.8"
+              : "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language": "it-IT,it;q=0.9,en;q=0.6",
+            Referer: `https://${target.hostname.replace(/^cdn\./, "www.")}/`,
+          },
       redirect: "follow",
       // Le immagini dei capitoli non cambiano: Cloudflare può tenerle a lungo
       cf: isImage ? { cacheEverything: true, cacheTtl: 60 * 60 * 24 * 30 } : { cacheTtl: 120 },
