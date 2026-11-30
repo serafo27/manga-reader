@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardsToReleases, mergeReleases, pageCoverage } from "./releases";
+import { CardDater, cardsToReleases, mergeReleases, pageCoverage } from "./releases";
 import type { LatestCard, Release } from "./mangaworld";
 
 const card = (id: string, dates: (number | undefined)[]): LatestCard => ({
@@ -34,5 +34,38 @@ describe("uscite del mese", () => {
       ["c1", 500],
       ["c0", 100],
     ]);
+  });
+
+  it("le schede solo 'Nuovo' fuori dal feed prendono la data della scheda successiva, anche nella pagina dopo", () => {
+    const known = new Map([["a-0", 1000]]);
+    const dater = new CardDater(known);
+    // a: nel feed; b: solo "Nuovo"; c: solo "Nuovo", la data arriva con la pagina successiva
+    const first = dater.add([card("a", [undefined]), card("b", [undefined, 50]), card("c", [undefined])]);
+    expect(first.map((r) => [r.chapterId, r.date, !!r.approx])).toEqual([["a-0", 1000, false]]);
+    const second = dater.add([card("d", [800, 700])]);
+    expect(second.map((r) => [r.chapterId, r.date, !!r.approx])).toEqual([
+      ["b-0", 800, true],
+      ["b-1", 50, false],
+      ["c-0", 800, true],
+      ["d-0", 800, false],
+      ["d-1", 700, false],
+    ]);
+  });
+
+  it("le schede 'Nuovo' usano l'ora scritta nell'id, se sta tra le schede vicine", () => {
+    const id = (t: number) => Math.floor(t / 1000).toString(16).padStart(8, "0") + "0".repeat(16);
+    const T = Date.parse("2026-11-29T12:00:00Z");
+    const dater = new CardDater(new Map([["a-0", T]]));
+    const nuovo = (sid: string, t: number): LatestCard => ({ ...card(sid, [undefined]), chapters: [{ id: id(t), title: "Capitolo 5" }] });
+    const out = dater.add([
+      card("a", [undefined]),
+      nuovo("b", T - 3600_000), // un'ora prima: dentro i limiti, ora vera
+      nuovo("c", T + 3600_000), // dopo la scheda precedente: impossibile, si tiene al limite e non si mostra l'ora
+      card("d", [T - 7200_000]),
+    ]);
+    const b = out.find((r) => r.seriesId === "b")!;
+    const c = out.find((r) => r.seriesId === "c")!;
+    expect([b.date, !!b.approx]).toEqual([T - 3600_000, false]);
+    expect([c.date, !!c.approx]).toEqual([T, true]);
   });
 });

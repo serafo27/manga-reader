@@ -2,7 +2,7 @@
 // caricate una alla volta finché servono. Ogni serie compare nelle pagine alla data del suo ultimo capitolo,
 // quindi un giorno è completo solo quando le pagine sono arrivate a un giorno precedente.
 import { loadHome } from "./home";
-import { fetchLatestPage, fetchReleases, type LatestCard, type Release } from "./mangaworld";
+import { fetchLatestPage, fetchReleases, idTime, type LatestCard, type Release } from "./mangaworld";
 
 export const MONTH = 31 * 24 * 60 * 60 * 1000;
 const TTL = 5 * 60_000;
@@ -19,21 +19,64 @@ export interface ReleaseState {
 
 /** Capitoli datati delle schede di una pagina, come uscite */
 export function cardsToReleases(cards: LatestCard[]): Release[] {
-  return cards.flatMap((c) =>
-    c.chapters
-      .filter((ch) => ch.date !== undefined)
-      .map((ch) => ({
+  return cards.flatMap((c) => cardReleases(c));
+}
+
+/** Uscite di una scheda; i capitoli senza data prendono quella del feed, o la stima data */
+function cardReleases(c: LatestCard, known?: Map<string, number>, estimate?: { date: number; exact: boolean }): Release[] {
+  return c.chapters.flatMap((ch) => {
+    const fromFeed = ch.date ?? known?.get(ch.id);
+    const exact = fromFeed ?? (estimate?.exact ? estimate.date : undefined);
+    const date = fromFeed ?? estimate?.date;
+    if (date === undefined) return [];
+    return [
+      {
         seriesId: c.seriesId,
         slug: c.slug,
         seriesTitle: c.title,
         chapterId: ch.id,
         chapterTitle: ch.title,
-        date: ch.date!,
+        date,
         cover: c.cover,
         type: c.type,
         genres: [],
-      })),
-  );
+        ...(exact === undefined ? { approx: true } : {}),
+      },
+    ];
+  });
+}
+
+/**
+ * Le schede sono in ordine di ultimo aggiornamento. Per quelle segnate solo "Nuovo" e assenti dal feed
+ * si usa l'ora scritta nell'id del capitolo, tenuta tra la scheda precedente e la successiva di cui si
+ * conosce la data (l'id a volte è più recente della pubblicazione). Senza id utile si prende la data della
+ * successiva, senza mostrare l'ora. Le schede in attesa di una data passano da una pagina all'altra.
+ */
+export class CardDater {
+  private waiting: LatestCard[] = [];
+  private upper = Date.now();
+  constructor(private known: Map<string, number>) {}
+
+  add(cards: LatestCard[]): Release[] {
+    const out: Release[] = [];
+    for (const c of cards) {
+      const first = c.chapters[0];
+      const date = first ? (first.date ?? this.known.get(first.id)) : undefined;
+      if (date === undefined) {
+        this.waiting.push(c);
+        continue;
+      }
+      for (const w of this.waiting) {
+        const fromId = w.chapters[0] && idTime(w.chapters[0].id);
+        const inRange = fromId !== undefined && fromId >= date && fromId <= this.upper;
+        out.push(...cardReleases(w, this.known, inRange ? { date: fromId, exact: true } : { date: fromId !== undefined ? Math.min(Math.max(fromId, date), this.upper) : date, exact: false }));
+      }
+      this.waiting = [];
+      this.upper = date;
+      out.push(...cardReleases(c, this.known));
+    }
+    return out;
+  }
 }
 
 /**
@@ -55,6 +98,7 @@ export function mergeReleases(a: Release[], b: Release[]): Release[] {
 class Feed {
   private state: ReleaseState = { items: [], complete: Date.now(), done: false, loading: false };
   private page = 0;
+  private dater = new CardDater(new Map());
   private startedAt = 0;
   private listeners = new Set<() => void>();
 
@@ -78,7 +122,8 @@ class Feed {
     this.set({ items: [], complete: Date.now(), done: false, loading: true, error: undefined });
     try {
       const [rss, home] = await Promise.all([fetchReleases(), loadHome()]);
-      const fromPage = cardsToReleases(home.latest);
+      this.dater = new CardDater(new Map(rss.map((r) => [r.chapterId, r.date])));
+      const fromPage = this.dater.add(home.latest);
       const rssOldest = rss.length ? rss[rss.length - 1].date : Date.now();
       const covered = pageCoverage(home.latest);
       this.set({
@@ -112,7 +157,7 @@ class Feed {
       const covered = pageCoverage(cards);
       const cutoff = Date.now() - MONTH;
       this.set({
-        items: mergeReleases(this.state.items, cardsToReleases(cards)).filter((r) => r.date >= cutoff),
+        items: mergeReleases(this.state.items, this.dater.add(cards)).filter((r) => r.date >= cutoff),
         complete: covered !== undefined ? Math.min(this.state.complete, covered) : this.state.complete,
         done: cards.length === 0 || (covered !== undefined && covered < cutoff),
         loading: false,

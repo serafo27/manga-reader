@@ -445,6 +445,13 @@ export interface Release {
   /** Manga, Manhwa, Manhua… (la prima categoria del feed) */
   type?: string;
   genres: string[];
+  /** Data stimata (il sito scrive solo "Nuovo"): il giorno è giusto, l'ora no */
+  approx?: boolean;
+}
+
+/** Momento di creazione scritto nell'id di un capitolo (id in stile MongoDB: i primi 8 caratteri sono i secondi) */
+export function idTime(id: string): number | undefined {
+  return /^[0-9a-f]{24}$/.test(id) ? parseInt(id.slice(0, 8), 16) * 1000 : undefined;
 }
 
 const READ_PATH_RE = /\/manga\/(\d+)\/([^/?#]+)\/read\/([^/?#]+)/;
