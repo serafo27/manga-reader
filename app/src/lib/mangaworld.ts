@@ -501,6 +501,8 @@ export interface Release {
   genres: string[];
   /** Data stimata (il sito scrive solo "Nuovo"): il giorno è giusto, l'ora no */
   approx?: boolean;
+  /** Lingua del capitolo (MangaWorld: it) */
+  lang?: string;
 }
 
 /** Momento di creazione scritto nell'id di un capitolo (id in stile MongoDB: i primi 8 caratteri sono i secondi) */

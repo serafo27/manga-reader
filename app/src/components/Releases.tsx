@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Link } from "react-router-dom";
 import { librarySeries } from "../lib/db";
-import { useDb } from "../lib/hooks";
+import { useContentLangs, useDb } from "../lib/hooks";
+import { MD_PREFIX, normTitle } from "../lib/sources";
 import { chapterNumber, type Release } from "../lib/mangaworld";
 import { releaseFeed } from "../lib/releases";
 import { imageSrc } from "../lib/mangadex";
@@ -45,18 +46,31 @@ interface Row {
   date: number;
 }
 
-/** Uscite per giorno; i capitoli della stessa serie nello stesso giorno diventano una riga */
+/**
+ * Uscite per giorno; i capitoli della stessa serie nello stesso giorno diventano una riga. Una serie uscita
+ * lo stesso giorno su MangaWorld e MangaDex resta una riga sola, quella di MangaWorld.
+ */
 function byDay(list: Release[]): { day: number; rows: Row[] }[] {
   const days = new Map<number, Map<string, Row>>();
-  for (const r of list) {
+  const fromMd = (id: string) => id.startsWith(MD_PREFIX);
+  // Prima MangaWorld, così a parità di serie la riga è sua
+  const ordered = [...list].sort((a, b) => Number(fromMd(a.seriesId)) - Number(fromMd(b.seriesId)));
+  for (const r of ordered) {
     const day = startOfDay(r.date);
     if (!days.has(day)) days.set(day, new Map());
     const rows = days.get(day)!;
-    const row = rows.get(r.seriesId);
-    if (row) row.chapters.push(r);
-    else rows.set(r.seriesId, { seriesId: r.seriesId, slug: r.slug, title: r.seriesTitle, cover: r.cover, chapters: [r], date: r.date });
+    const key = normTitle(r.seriesTitle);
+    const row = rows.get(key);
+    if (row) {
+      if (fromMd(r.seriesId) && !fromMd(row.seriesId)) continue;
+      row.chapters.push(r);
+      row.date = Math.max(row.date, r.date);
+    } else rows.set(key, { seriesId: r.seriesId, slug: r.slug, title: r.seriesTitle, cover: r.cover, chapters: [r], date: r.date });
   }
-  return [...days.entries()].sort((a, b) => b[0] - a[0]).map(([day, rows]) => ({ day, rows: [...rows.values()] }));
+  for (const rows of days.values()) for (const row of rows.values()) row.chapters.sort((a, b) => b.date - a.date);
+  return [...days.entries()]
+    .sort((a, b) => b[0] - a[0])
+    .map(([day, rows]) => ({ day, rows: [...rows.values()].sort((a, b) => b.date - a.date) }));
 }
 
 export function Releases() {
@@ -69,9 +83,11 @@ export function Releases() {
   const stripRef = useRef<HTMLDivElement>(null);
   const sentinel = useRef<HTMLDivElement>(null);
 
+  // Si riparte quando cambiano le lingue (o MangaDex viene acceso o spento)
+  const { langs } = useContentLangs();
   useEffect(() => {
     void releaseFeed.start();
-  }, []);
+  }, [langs.join(",")]);
 
   // Giorni completi: quelli fino al punto in cui le pagine sono arrivate
   const completeDay = startOfDay(feed.complete);
@@ -183,6 +199,9 @@ export function Releases() {
                     <span className="release-body">
                       <span className="release-title">{r.title}</span>
                       <span className={`release-chapter${mine ? " is-mine" : ""}`}>
+                        <span className={`release-lang lang-chip lang-${(r.chapters[0].lang ?? "it") === "it" ? "it" : "other"}`}>
+                          {(r.chapters[0].lang ?? "it").toUpperCase()}
+                        </span>
                         {chaptersText(r.chapters)}
                         {mine ? " · nella tua libreria" : ""}
                       </span>

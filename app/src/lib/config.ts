@@ -398,3 +398,50 @@ export function saveMdLink(mwId: string, md: MdLink["md"]): void {
   all[mwId] = { md, at: Date.now() };
   localStorage.setItem("tankobon.mdLinks", JSON.stringify(all));
 }
+
+/** MangaDex come seconda fonte (acceso di serie) */
+export function getMdEnabled(): boolean {
+  try {
+    return localStorage.getItem("tankobon.mdEnabled") !== "0";
+  } catch {
+    return true;
+  }
+}
+
+export function saveMdEnabled(on: boolean): void {
+  localStorage.setItem("tankobon.mdEnabled", on ? "1" : "0");
+  window.dispatchEvent(new Event(LANGS_EVENT));
+}
+
+/** Nella ricerca, solo le serie di MangaDex con capitoli nelle lingue scelte (acceso di serie) */
+export function getMdStrictLangs(): boolean {
+  try {
+    return localStorage.getItem("tankobon.mdStrict") !== "0";
+  } catch {
+    return true;
+  }
+}
+
+export function saveMdStrictLangs(on: boolean): void {
+  localStorage.setItem("tankobon.mdStrict", on ? "1" : "0");
+  window.dispatchEvent(new Event(LANGS_EVENT));
+}
+
+/** Lingue che si possono aggiungere, con il codice di MangaDex */
+export const LANGUAGES: { code: string; name: string }[] = [
+  { code: "it", name: "Italiano" },
+  { code: "en", name: "Inglese" },
+  { code: "es", name: "Spagnolo" },
+  { code: "es-la", name: "Spagnolo (America Latina)" },
+  { code: "fr", name: "Francese" },
+  { code: "de", name: "Tedesco" },
+  { code: "pt-br", name: "Portoghese (Brasile)" },
+  { code: "pt", name: "Portoghese" },
+  { code: "ru", name: "Russo" },
+  { code: "pl", name: "Polacco" },
+  { code: "tr", name: "Turco" },
+  { code: "id", name: "Indonesiano" },
+  { code: "vi", name: "Vietnamita" },
+  { code: "ja", name: "Giapponese" },
+];
+export const languageName = (code: string) => LANGUAGES.find((l) => l.code === code)?.name ?? code.toUpperCase();

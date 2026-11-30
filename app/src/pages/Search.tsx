@@ -4,6 +4,7 @@ import { Icon } from "../components/Icon";
 import { SeriesCard } from "../components/SeriesCard";
 import { LanguagePicker } from "../components/LanguagePicker";
 import { searchMd } from "../lib/mangadex";
+import { getMdEnabled, getMdStrictLangs } from "../lib/config";
 import { mergeResults } from "../lib/sources";
 import { OptionsSheet } from "../components/OptionsSheet";
 import { TrendingSection } from "../components/Trending";
@@ -182,7 +183,10 @@ export function SearchPage() {
   const result = results.data;
   // Su MangaDex si cerca solo per titolo (i filtri dell'archivio sono di MangaWorld), e solo nella prima pagina
   const mdResults = useAsync(
-    (signal) => (q && page === 1 && activeFilters.length === 0 ? searchMd(q, langs, signal).catch(() => []) : Promise.resolve([])),
+    (signal) =>
+      q && page === 1 && activeFilters.length === 0 && getMdEnabled()
+        ? searchMd(q, getMdStrictLangs() ? langs : [], signal).catch(() => [])
+        : Promise.resolve([]),
     [q, page, filtersKey, langs.join(",")],
   );
   const merged = result ? mergeResults(result.items, mdResults.data ?? [], langs, q) : [];

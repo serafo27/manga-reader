@@ -2,7 +2,7 @@
 // MangaWorld (italiano) e MangaDex (tante lingue). Le serie presenti su entrambe diventano una sola,
 // con, per ogni capitolo, la lingua preferita disponibile.
 
-import { contentLangs, getMdLink, getSeriesSource, saveMdLink, type SourcePref } from "./config";
+import { contentLangs, getMdEnabled, getMdLink, getMdStrictLangs, getSeriesSource, saveMdLink, type SourcePref } from "./config";
 import { fetchMdChapters, fetchMdManga, fetchMdPages, searchMd, type MdChapter, type MdManga } from "./mangadex";
 import {
   allChapters,
@@ -216,7 +216,7 @@ export async function fetchSeries(id: string, slug: string, signal?: AbortSignal
   const mw = await fetchMwSeries(id, slug, signal);
   // MangaDex non deve mai impedire di aprire una serie di MangaWorld
   let md: { manga: MdManga; chapters: MdChapter[] } | undefined;
-  try {
+  if (getMdEnabled()) try {
     const manga = await findMdMatch(mw, signal);
     if (manga) md = { manga, chapters: await fetchMdChapters(manga.id, langs, signal) };
   } catch (e) {
@@ -267,8 +267,12 @@ export function mergeResults(mw: SeriesSummary[], md: MdManga[], langs: string[]
   });
   for (const m of md) {
     if (used.has(m.id) || !relevant(m)) continue;
-    const available = inLangs(m.languages);
-    if (available.length === 0) continue;
+    let available = inLangs(m.languages);
+    if (available.length === 0) {
+      if (getMdStrictLangs()) continue;
+      available = m.languages.slice(0, 1);
+      if (available.length === 0) continue;
+    }
     out.push({
       id: `${MD_PREFIX}${m.id}`,
       slug: slugify(m.title),

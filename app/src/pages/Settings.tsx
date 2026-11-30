@@ -32,6 +32,9 @@ import {
   type ReaderLight,
   type ReaderMode,
   type ResumeStyle,
+  contentLangs,
+  getMdEnabled,
+  languageName,
 } from "../lib/config";
 import { allDownloads } from "../lib/db";
 import { formatBytes } from "../lib/downloads";
@@ -277,6 +280,16 @@ export function Settings() {
           {backupMsg.text}
         </p>
       )}
+
+      <Group title="Contenuti">
+        <Row
+          icon="translate"
+          label="Fonti e lingue"
+          sub={`${contentLangs("all").map(languageName).join(", ")} · ${getMdEnabled() ? "MangaWorld e MangaDex" : "solo MangaWorld"}`}
+          onClick={() => navigate("/settings/languages")}
+          chevron
+        />
+      </Group>
 
       <Group title="Connessione">
         <Row

@@ -5,6 +5,7 @@ import { Icon } from "../components/Icon";
 import { OptionsSheet } from "../components/OptionsSheet";
 import { SwipePager } from "../components/SwipePager";
 import { Genres } from "../components/Genres";
+import { LanguagePicker } from "../components/LanguagePicker";
 import { Rankings } from "../components/Rankings";
 import { Releases } from "../components/Releases";
 import { oneOf, readSession, writeSession } from "../lib/session";
@@ -56,6 +57,7 @@ export function Catalog() {
             <Icon name="filter" size={20} />
           </button>
         )}
+        <LanguagePicker />
       </header>
 
       <div className="library-row catalog-row">

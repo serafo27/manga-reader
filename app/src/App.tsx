@@ -5,6 +5,7 @@ import { useOnline, useQueue } from "./lib/hooks";
 import { Catalog } from "./pages/Catalog";
 import { CollectionPage, CollectionsPage } from "./pages/Collections";
 import { GenrePage } from "./pages/GenrePage";
+import { LanguagesSettings } from "./pages/LanguagesSettings";
 import { Downloads } from "./pages/Downloads";
 import { DownloadSeries } from "./pages/DownloadSeries";
 import { Friends } from "./pages/Friends";
@@ -78,6 +79,7 @@ export function App() {
           <Route path="downloads/:id" element={<DownloadSeries />} />
           <Route path="settings" element={<Settings />} />
           <Route path="settings/friends" element={<Friends />} />
+          <Route path="settings/languages" element={<LanguagesSettings />} />
           <Route path="series/:id/:slug" element={<SeriesPage />} />
         </Route>
         <Route
