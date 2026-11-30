@@ -212,6 +212,25 @@ export function saveReaderLight(light: ReaderLight): void {
   }
 }
 
+const ENHANCE_KEY = "tankobon.enhance";
+
+/** "Migliora le pagine" nel lettore: ingrandimento, livelli e nitidezza (predefinito: no) */
+export function getEnhance(): boolean {
+  try {
+    return localStorage.getItem(ENHANCE_KEY) === "on";
+  } catch {
+    return false;
+  }
+}
+
+export function saveEnhance(on: boolean): void {
+  try {
+    localStorage.setItem(ENHANCE_KEY, on ? "on" : "off");
+  } catch {
+    // Senza spazio locale resta valida solo per questa sessione
+  }
+}
+
 /** Due pagine affiancate nella modalità a pagine quando lo schermo è largo (predefinito: sì) */
 export function getSpread(): boolean {
   try {

@@ -18,6 +18,8 @@ const paths = {
   next: "M5 12h13M13 6l6 6-6 6",
   prev: "M19 12H6M11 6l-6 6 6 6",
   bookmark: "M7 4h10v16l-5-4-5 4z",
+  // Scintille: "migliora le pagine"
+  enhance: "M10 4l1.6 4.4L16 10l-4.4 1.6L10 16l-1.6-4.4L4 10l4.4-1.6zM18 14l.8 2.2L21 17l-2.2.8L18 20l-.8-2.2L15 17l2.2-.8z",
   pages: "M3 5h8v14H3zM13 5h8v14h-8z",
   scroll: "M7 3h10v6H7zM7 11h10v6H7zM7 19h10v2H7z",
   hand: "M9 11V6a1.5 1.5 0 0 1 3 0v5M12 10V8.5a1.5 1.5 0 0 1 3 0V11M15 10.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-2.7L4 16a1.5 1.5 0 0 1 2.4-1.8L9 16.5",

@@ -4,10 +4,12 @@ import { Icon } from "../components/Icon";
 import { Sheet } from "../components/Sheet";
 import { useScrollLock } from "../lib/scrollLock";
 import {
+  getEnhance,
   getKeepAwake,
   getReaderLight,
   getReadingPrefs,
   getSpread,
+  saveEnhance,
   saveKeepAwake,
   saveReaderLight,
   saveReadingPrefs,
@@ -35,6 +37,7 @@ import { fetchChapterPages, fetchSeries } from "../lib/sources";
 import { cleanupFinished, keepAhead } from "../lib/autoDownload";
 import { useWakeLock, wakeLockSupported } from "../lib/wakeLock";
 import { useZoom } from "../lib/zoom";
+import { useEnhancedPages } from "../lib/enhance";
 
 interface Loaded {
   series?: Series;
@@ -108,6 +111,8 @@ export function Reader() {
   const [prefs, setPrefs] = useState(() => getReadingPrefs(id));
   const [light, setLight] = useState(getReaderLight);
   const [spread, setSpread] = useState(getSpread);
+  // Scansioni più nitide e contrastate (pulsante accanto al segnalibro)
+  const [enhance, setEnhance] = useState(getEnhance);
   // Lo schermo resta acceso finché il lettore è aperto (si sceglie nelle Impostazioni)
   const [keepAwake, setKeepAwake] = useState(getKeepAwake);
   useWakeLock(keepAwake);
@@ -121,6 +126,8 @@ export function Reader() {
 
   const data = state.status === "ok" ? state.data : undefined;
   const sources = data?.sources ?? [];
+
+  const enhanced = useEnhancedPages(sources, enhance, page);
 
   // Libera gli URL blob delle pagine offline quando si esce dal capitolo
   useEffect(() => {
@@ -238,6 +245,19 @@ export function Reader() {
           </span>
         </div>
         <button
+          className={`icon-btn${enhance ? " is-on" : ""}`}
+          onClick={() => {
+            setEnhance(!enhance);
+            saveEnhance(!enhance);
+            setToast(enhance ? "Pagine originali" : "Pagine migliorate: più nitide e leggibili");
+          }}
+          disabled={!data}
+          aria-pressed={enhance}
+          aria-label={enhance ? "Mostra le pagine originali" : "Migliora le pagine"}
+        >
+          <Icon name="enhance" size={20} />
+        </button>
+        <button
           className={`icon-btn${currentBookmark ? " is-on" : ""}`}
           onClick={toggleBookmark}
           disabled={!data}
@@ -273,6 +293,7 @@ export function Reader() {
           <VerticalView
             key={chapterId}
             pages={sources}
+            enhanced={enhanced}
             startPage={data.startPage}
             onPage={setPage}
             onTap={() => setChrome((c) => !c)}
@@ -282,6 +303,7 @@ export function Reader() {
         ) : (
           <PagedView
             pages={sources}
+            enhanced={enhanced}
             page={page}
             rtl={prefs.rtl}
             onPage={setPage}
@@ -557,6 +579,7 @@ function ModeSheet({
 
 function VerticalView({
   pages,
+  enhanced,
   startPage,
   onPage,
   onTap,
@@ -564,6 +587,8 @@ function VerticalView({
   onNext,
 }: {
   pages: string[];
+  /** Versioni migliorate pronte, per URL originale */
+  enhanced: Map<string, string>;
   startPage: number;
   onPage: (p: number) => void;
   onTap: () => void;
@@ -616,7 +641,7 @@ function VerticalView({
             key={src}
             id={`p${i}`}
             data-index={i}
-            src={src}
+            src={enhanced.get(src) ?? src}
             alt={`Pagina ${i + 1}`}
             // Le pagine fino a quella di arrivo si caricano subito, così la posizione è esatta
             loading={i <= startPage + 2 ? "eager" : "lazy"}
@@ -649,6 +674,7 @@ function VerticalView({
 
 function PagedView({
   pages,
+  enhanced,
   page,
   rtl,
   onPage,
@@ -659,6 +685,7 @@ function PagedView({
   spread: spreadPref,
 }: {
   pages: string[];
+  enhanced: Map<string, string>;
   page: number;
   rtl: boolean;
   onPage: (p: number) => void;
@@ -753,8 +780,10 @@ function PagedView({
       }}
     >
       <div className={`paged-page${spread ? " is-spread" : ""}${spread && rtl ? " is-rtl" : ""}`}>
-        {pages[page] && <img key={pages[page]} src={pages[page]} alt={`Pagina ${page + 1}`} />}
-        {spread && pages[page + 1] && <img key={pages[page + 1]} src={pages[page + 1]} alt={`Pagina ${page + 2}`} />}
+        {pages[page] && <img key={pages[page]} src={enhanced.get(pages[page]) ?? pages[page]} alt={`Pagina ${page + 1}`} />}
+        {spread && pages[page + 1] && (
+          <img key={pages[page + 1]} src={enhanced.get(pages[page + 1]) ?? pages[page + 1]} alt={`Pagina ${page + 2}`} />
+        )}
       </div>
     </div>
   );
