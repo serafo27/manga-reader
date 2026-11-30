@@ -185,7 +185,7 @@ export function SearchPage() {
   const mdResults = useAsync(
     (signal) =>
       q && page === 1 && activeFilters.length === 0 && getMdEnabled()
-        ? searchMd(q, getMdStrictLangs() ? langs : [], signal)
+        ? searchMd(q, getMdStrictLangs() ? langs : [], signal).catch(() => [])
         : Promise.resolve([]),
     [q, page, filtersKey, langs.join(",")],
   );
@@ -372,9 +372,6 @@ export function SearchPage() {
                 : "Nessuna serie trovata."
               : `${total === 1 ? "1 serie" : `${total} serie`}`}
           </p>
-          {mdResults.status === "error" && mdResults.error.name !== "AbortError" && (
-            <p className="notice notice-error">Mancano i risultati di MangaDex. {mdResults.error.message}</p>
-          )}
           <div className={`grid${results.status === "loading" ? " is-stale" : ""}`}>
             {merged.map((s) => (
               <SeriesCard

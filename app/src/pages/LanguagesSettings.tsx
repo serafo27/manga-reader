@@ -3,7 +3,6 @@ import { useRef, useState, type PointerEvent } from "react";
 import { Link } from "react-router-dom";
 import { Icon } from "../components/Icon";
 import { OptionsSheet } from "../components/OptionsSheet";
-import { searchMd } from "../lib/mangadex";
 import {
   getLangOrder,
   getMdEnabled,
@@ -22,14 +21,6 @@ export function LanguagesSettings() {
   const [md, setMd] = useState(getMdEnabled);
   const [strict, setStrict] = useState(getMdStrictLangs);
   const [adding, setAdding] = useState(false);
-  const [probe, setProbe] = useState<{ state: "wait" | "ok" | "error"; text: string }>();
-  const testMd = () => {
-    setProbe({ state: "wait", text: "Provo…" });
-    searchMd("Berserk", [], undefined, 3).then(
-      (r) => setProbe(r.length ? { state: "ok", text: `MangaDex risponde (${r.length} risultati per "Berserk").` } : { state: "error", text: "MangaDex risponde, ma senza risultati." }),
-      (e: Error) => setProbe({ state: "error", text: e.message }),
-    );
-  };
   const setOrder = (next: string[]) => {
     setOrderState(next);
     saveLangOrder(next);
@@ -103,17 +94,6 @@ export function LanguagesSettings() {
           />
           <span className={`switch${md ? " is-on" : ""}`} aria-hidden="true" />
         </label>
-        {md && (
-          <div className="lang-row lang-probe">
-            <span className={`lang-row-text${probe?.state === "error" ? " is-error" : ""}`}>
-              <b>Collegamento a MangaDex</b>
-              <span>{probe?.text ?? "Controlla che il proxy raggiunga MangaDex"}</span>
-            </span>
-            <button className="btn" onClick={testMd} disabled={probe?.state === "wait"}>
-              Prova
-            </button>
-          </div>
-        )}
       </div>
 
       <h2 className="lang-section">Lingue dei capitoli di MangaDex</h2>
