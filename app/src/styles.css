@@ -802,10 +802,16 @@ a {
 }
 /* Striscia dei giorni: tocca un giorno per arrivarci */
 .day-strip {
+  /* Resta in alto, sotto la riga delle schede, mentre scorrono le uscite */
+  position: sticky;
+  top: calc(var(--safe-t) + 41px);
+  z-index: 19;
   display: flex;
   gap: 6px;
   margin: 0 calc(-1 * var(--pad)) 8px;
-  padding: 0 var(--pad);
+  padding: 8px var(--pad);
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -3121,6 +3127,8 @@ button.settings-row:active {
   margin: 0 calc(-1 * var(--pad));
   padding: 0 var(--pad);
   overflow: hidden;
+  /* clip taglia uguale ma non blocca gli elementi "sticky" dentro le sezioni (striscia dei giorni) */
+  overflow: clip;
   touch-action: pan-y;
 }
 .swipe-pager-track {
