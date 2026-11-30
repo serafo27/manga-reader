@@ -1,7 +1,9 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+// Dettaglio della serie (mockup B · Schede, capitoli nella versione "B1 lite 1"): testata, Continua,
+// e quattro schede: Capitoli, Info, Segnalibri, Simili
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Icon } from "../components/Icon";
+import { SeriesCard } from "../components/SeriesCard";
 import {
   bookmarksForSeries,
   downloadsForSeries,
@@ -9,7 +11,6 @@ import {
   getSeriesRecord,
   markSeen,
   positionsForSeries,
-  setPaused,
   removeBookmark,
   setChaptersRead,
   setInLibrary,
@@ -17,12 +18,12 @@ import {
   type BookmarkRecord,
   type PositionRecord,
 } from "../lib/db";
-import { getChapterListMode, getSeriesSource, saveSeriesSource } from "../lib/config";
+import { getSeriesSource, languageName, saveSeriesSource } from "../lib/config";
 import { cancel, enqueue } from "../lib/downloads";
 import { shareSeries } from "../lib/share";
 import { useAsync, useDb, useQueue } from "../lib/hooks";
-import { allChapters, type Chapter, type Series, type Volume } from "../lib/mangaworld";
-import { fetchSeries, unlinkMd } from "../lib/sources";
+import { ALL_GENRES, allChapters, searchArchive, type Chapter, type Series, type SeriesSummary, type Volume } from "../lib/mangaworld";
+import { fetchSeries, isMdId, unlinkMd } from "../lib/sources";
 import { SourceSheet } from "../components/SourceSheet";
 import { imageSrc } from "../lib/mangadex";
 
@@ -39,7 +40,88 @@ async function loadSeries(id: string, slug: string, signal: AbortSignal): Promis
   }
 }
 
-type Tab = "volumes" | "bookmarks";
+type Tab = "chapters" | "info" | "bookmarks" | "similar";
+const TABS: { id: Tab; label: string }[] = [
+  { id: "chapters", label: "Capitoli" },
+  { id: "info", label: "Info" },
+  { id: "bookmarks", label: "Segnalibri" },
+  { id: "similar", label: "Simili" },
+];
+type Filter = "all" | "unread" | "downloaded";
+const FILTERS: { id: Filter; label: string }[] = [
+  { id: "all", label: "Tutti" },
+  { id: "unread", label: "Da leggere" },
+  { id: "downloaded", label: "Scaricati" },
+];
+
+// ---------- Icone del mockup (stesse misure e tratti) ----------
+
+const Svg = ({ size, children, ...rest }: { size: number; children: React.ReactNode } & React.SVGProps<SVGSVGElement>) => (
+  <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" {...rest}>
+    {children}
+  </svg>
+);
+const stroke = { fill: "none", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round" } as const;
+const BackIcon = () => (
+  <Svg size={22} {...stroke} strokeWidth={1.8}>
+    <path d="M15 5l-7 7 7 7" />
+  </Svg>
+);
+const ShareIcon = () => (
+  <Svg size={20} {...stroke} strokeWidth={1.8}>
+    <path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
+  </Svg>
+);
+const LibraryIcon = () => (
+  <Svg size={21} {...stroke} strokeWidth={1.8}>
+    <path d="M5 4h3v16H5zM10 4h3v16h-3zM15.2 4.6l2.9-.8 3.9 15.5-2.9.8z" />
+  </Svg>
+);
+const StarIcon = () => (
+  <Svg size={12} fill="currentColor">
+    <path d="M12 3.5l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 17l-5.4 3 1.2-6L3.3 9.8l6.1-.7z" />
+  </Svg>
+);
+const PlayIcon = () => (
+  <Svg size={15} fill="currentColor">
+    <path d="M7 4.5v15l12-7.5z" />
+  </Svg>
+);
+const SelectIcon = () => (
+  <Svg size={18} {...stroke} strokeWidth={1.8}>
+    <rect x="4" y="4" width="16" height="16" rx="3" />
+    <path d="M8.5 12l2.5 2.5 4.5-5" />
+  </Svg>
+);
+const SortIcon = () => (
+  <Svg size={18} {...stroke} strokeWidth={1.8}>
+    <path d="M8 4v16M4.5 7.5 8 4l3.5 3.5M16 20V4M12.5 16.5 16 20l3.5-3.5" />
+  </Svg>
+);
+const ChevronIcon = ({ open }: { open: boolean }) => (
+  <Svg size={14} {...stroke} strokeWidth={2}>
+    <path d={open ? "M6 9l6 6 6-6" : "M9 6l6 6-6 6"} />
+  </Svg>
+);
+/** Cerchio "letto": pieno con la spunta, o vuoto */
+const ReadCircle = ({ on }: { on: boolean }) =>
+  on ? (
+    <Svg size={20}>
+      <circle cx="12" cy="12" r="9" fill="#3d5a80" />
+      <path d="M8 12.3l2.8 2.8L16.2 9.7" fill="none" stroke="#f1f2f4" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  ) : (
+    <Svg size={20} fill="none" stroke="#6e7380" strokeWidth={1.8}>
+      <circle cx="12" cy="12" r="8.5" />
+    </Svg>
+  );
+const DownloadIcon = ({ done }: { done: boolean }) => (
+  <Svg size={18} {...stroke} strokeWidth={1.9}>
+    <path d={done ? "M5 12.5l4.5 4.5L19 7.5" : "M12 4v11M7 10.5l5 5 5-5M5 20h14"} />
+  </Svg>
+);
+
+const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
 export function SeriesPage() {
   const { id = "", slug = "" } = useParams();
@@ -54,15 +136,10 @@ export function SeriesPage() {
   const bookmarks = useDb(() => bookmarksForSeries(id), [id]);
   const downloads = useDb(() => downloadsForSeries(id), [id]);
   const queue = useQueue();
-  const [tab, setTab] = useState<Tab>("volumes");
+  const [tab, setTab] = useState<Tab>("chapters");
+  const [filter, setFilter] = useState<Filter>("all");
   const [newestFirst, setNewestFirst] = useState(false);
-  const [plotOpen, setPlotOpen] = useState(false);
   const [openVolumes, setOpenVolumes] = useState<Set<string>>();
-  // Si sceglie nelle Impostazioni
-  const [listMode] = useState(getChapterListMode);
-  const [readOpen, setReadOpen] = useState(false);
-  // Conferma prima di scaricare i prossimi capitoli
-  const [confirmDownload, setConfirmDownload] = useState(false);
   // Messaggio breve in basso (es. "Link copiato")
   const [flash, setFlash] = useState<string>();
   useEffect(() => {
@@ -90,6 +167,21 @@ export function SeriesPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, [selected]);
 
+  // Quando la testata esce dallo schermo, il titolo compare nella barra in alto
+  const headRef = useRef<HTMLElement>(null);
+  // Segnaposto subito sopra le schede: dice dove iniziano quando non sono fisse in alto
+  const tabsAnchor = useRef<HTMLDivElement>(null);
+  const topRef = useRef<HTMLElement>(null);
+  const [showTitle, setShowTitle] = useState(false);
+  const hasHead = !!(state.data?.series ?? record?.series);
+  useEffect(() => {
+    const el = headRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setShowTitle(!e.isIntersecting), { rootMargin: "-60px 0px 0px 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [hasHead]);
+
   // Capitoli usciti dall'ultima visita: si evidenziano finché si resta sulla pagina, poi tornano normali
   const [fresh, setFresh] = useState<Set<string>>(() => new Set());
   const newIds = record?.newChapters;
@@ -106,31 +198,20 @@ export function SeriesPage() {
   const downloaded = useMemo(() => new Map((downloads ?? []).map((d) => [d.chapterId, d])), [downloads]);
   const jobs = useMemo(() => new Map(queue.filter((j) => j.seriesId === id).map((j) => [j.chapterId, j])), [queue, id]);
 
-  // All'inizio è aperto il volume del capitolo a cui sei arrivato, o il primo
+  // All'inizio è aperto il volume del capitolo a cui sei arrivato, o il primo da leggere
   const currentVolume = useMemo(() => {
     if (!series) return undefined;
-    const target = progress?.pageCount ? progress.chapterId : undefined;
+    const target = progress?.pageCount ? progress.chapterId : allChapters(series).find((c) => !read.has(c.id))?.id;
     return series.volumes.find((v) => v.chapters.some((c) => c.id === target))?.name ?? series.volumes[0]?.name;
-  }, [series, progress?.chapterId]);
-  // Divisi in "da leggere" e "letti": un volume a metà compare in entrambe le sezioni, ognuno coi suoi capitoli
-  const split = useMemo(() => {
-    if (!series) return { unread: [], done: [] };
-    const pick = (keep: (c: Chapter) => boolean) =>
-      series.volumes.map((v) => ({ ...v, chapters: v.chapters.filter(keep) })).filter((v) => v.chapters.length > 0);
-    return { unread: pick((c) => !read.has(c.id)), done: pick((c) => read.has(c.id)) };
-  }, [series, read]);
-
-  // Le chiavi dei volumi aperti hanno la sezione davanti, così lo stesso volume si apre in una sola
-  const defaultOpen =
-    listMode === "split"
-      ? split.unread[0] && `u:${split.unread[0].name}`
-      : currentVolume && `a:${currentVolume}`;
-  const open = openVolumes ?? new Set(defaultOpen ? [defaultOpen] : []);
+  }, [series, progress?.chapterId, progress?.pageCount, read]);
+  const open = openVolumes ?? new Set(currentVolume ? [currentVolume] : []);
 
   if (!series) {
     return (
-      <div className="page">
-        <BackBar />
+      <div className="page sd">
+        <header className="sd-top">
+          <BackButton />
+        </header>
         <p className={`notice${state.status === "error" ? " notice-error" : ""}`}>
           {state.status === "error" ? state.error.message : "Carico la serie…"}
         </p>
@@ -144,20 +225,16 @@ export function SeriesPage() {
   const firstUnread = chapters.find((c) => !read.has(c.id));
   const startChapter = resume ?? firstUnread ?? chapters[0];
   const inLibrary = record?.inLibrary ?? false;
-  const ordered = (vs: Volume[]) => (newestFirst ? [...vs].reverse() : vs);
   const readCount = chapters.filter((c) => read.has(c.id)).length;
   const startVolume = startChapter && series.volumes.find((v) => v.chapters.some((c) => c.id === startChapter.id));
-  // I prossimi 5 da leggere (dal capitolo di partenza) non ancora scaricati
-  const startIndex = startChapter ? chapters.indexOf(startChapter) : 0;
-  const nextToDownload = chapters
-    .slice(Math.max(0, startIndex))
-    .filter((c) => !read.has(c.id) || c === startChapter)
-    .slice(0, 5)
-    .filter((c) => !downloaded.has(c.id) && !jobs.has(c.id));
-  /** Letti e totali del volume intero, anche quando la lista ne mostra solo una parte */
+  const ctaVerb = resume ? "Continua" : readCount > 0 ? "Prossimo" : "Inizia";
+  /** Letti e totali del volume intero, anche quando il filtro ne mostra solo una parte */
   const volumeStats = new Map(
     series.volumes.map((v) => [v.name, { read: v.chapters.filter((c) => read.has(c.id)).length, total: v.chapters.length }]),
   );
+  const keep = (c: Chapter) => filter === "all" || (filter === "unread" ? !read.has(c.id) : downloaded.has(c.id));
+  const shown = series.volumes.map((v) => ({ ...v, chapters: v.chapters.filter(keep) })).filter((v) => v.chapters.length > 0);
+  const ordered = newestFirst ? [...shown].reverse() : shown;
 
   const selecting = selected !== null;
 
@@ -169,9 +246,9 @@ export function SeriesPage() {
     setUndo({ message, run: () => void setChaptersRead(id, changedIds, !isRead) });
   }
 
-  function startSelection(chapterId?: string) {
-    anchor.current = chapterId;
-    setSelected(new Set(chapterId ? [chapterId] : []));
+  function startSelection(chapterIds: string[] = []) {
+    anchor.current = chapterIds[chapterIds.length - 1];
+    setSelected(new Set(chapterIds));
     setUndo(null);
   }
 
@@ -227,64 +304,13 @@ export function SeriesPage() {
     setOpenVolumes(next);
   }
 
-  /** Un volume della lista; `key` distingue la sezione, `meta` è la scritta a destra del nome */
-  const renderVolume = (v: Volume, key: string) => {
-    const stats = volumeStats.get(v.name) ?? { read: 0, total: v.chapters.length };
-    return (
-    <VolumeBlock
-      key={key}
-      volume={v}
-      newestFirst={newestFirst}
-      open={open.has(key)}
-      meta={`${stats.read} di ${stats.total}`}
-      ratio={stats.total ? stats.read / stats.total : 0}
-      onToggle={() => toggleVolume(key)}
-      read={read}
-      positions={pos}
-      currentId={progress?.pageCount ? progress.chapterId : undefined}
-      fresh={fresh}
-      downloaded={downloaded}
-      jobs={jobs}
-      onDownload={(ids) => enqueue(series, ids)}
-      onRead={(c) => navigate(`/read/${id}/${slug}/${c.id}`)}
-      onToggleRead={(c) => setChaptersRead(id, [c.id], !read.has(c.id))}
-      onToggleVolumeRead={() => {
-        const all = v.chapters.every((c) => read.has(c.id));
-        void markRead(
-          v.chapters.map((c) => c.id),
-          !all,
-          `${v.name} segnato ${all ? "da leggere" : "come letto"}`,
-        );
-      }}
-      selected={selected}
-      onLongPress={(c) => (selecting ? pickChapter(c.id, true) : startSelection(c.id))}
-      onPick={(c, range) => pickChapter(c.id, range)}
-      onPickVolume={() => pickVolume(v)}
-    />
-    );
-  };
-
   return (
-    <ShowSources.Provider value={!!series.sources?.md}>
-    <div className="page">
-      <BackBar>
-        {inLibrary && (
-          <button
-            className={`icon-btn${record?.paused ? " is-on" : ""}`}
-            aria-pressed={!!record?.paused}
-            aria-label={record?.paused ? "Togli dalla pausa" : "Metti in pausa"}
-            title={record?.paused ? "Togli dalla pausa" : "Metti in pausa"}
-            onClick={async () => {
-              const paused = !record?.paused;
-              await setPaused(id, paused);
-              setFlash(paused ? "Messa in pausa: la trovi nello scaffale In pausa" : "Tolta dalla pausa");
-            }}
-          >
-            <Icon name="pause" size={22} />
-          </button>
-        )}
+    <div className="page sd">
+      <header className="sd-top" ref={topRef}>
+        <BackButton />
+        <span className="sd-top-title">{showTitle ? series.title : ""}</span>
         <button
-          className="icon-btn"
+          className="sd-top-btn"
           aria-label={`Condividi ${series.title}`}
           onClick={async () => {
             try {
@@ -294,72 +320,48 @@ export function SeriesPage() {
             }
           }}
         >
-          <Icon name="share" size={22} />
+          <ShareIcon />
         </button>
         <button
-          className={`icon-btn${inLibrary ? " is-on" : ""}`}
+          className={`sd-top-btn${inLibrary ? " is-on" : ""}`}
           aria-pressed={inLibrary}
           aria-label={inLibrary ? "Togli dalla libreria" : "Aggiungi alla libreria"}
           onClick={() => setInLibrary(series, !inLibrary)}
         >
-          <Icon name="library" size={22} />
+          <LibraryIcon />
         </button>
-      </BackBar>
+      </header>
 
-      <section className="series-head">
-        {series.cover ? <img className="series-cover" src={imageSrc(series.cover)} alt="" /> : <div className="series-cover" />}
-        <div className="series-info">
-          <h1 className="series-title">{series.title}</h1>
+      <section className="sd-head" ref={headRef}>
+        {series.cover ? <img className="sd-cover" src={imageSrc(series.cover)} alt="" /> : <div className="sd-cover" />}
+        <div className="sd-info">
+          <h1 className="sd-title">{series.title}</h1>
           {series.author && (
-            <Link
-              className="series-author"
-              to={`/search?author=${encodeURIComponent(series.author)}`}
-              aria-label={`Altre serie di ${series.author}`}
-            >
+            <Link className="sd-author" to={`/search?author=${encodeURIComponent(series.author)}`}>
               di {series.author}
             </Link>
           )}
-          <p className="series-meta">
-            {[series.type, series.status, `${series.volumes.length} ${series.volumes.length === 1 ? "volume" : "volumi"}`]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
-          {(series.rating || series.genres.length > 0) && (
-            <p className="series-meta series-rating">
-              {series.rating && (
-                <>
-                  <Icon name="star" size={13} filled />
-                  {series.rating}
-                  {series.genres.length > 0 && " · "}
-                </>
-              )}
-              {series.genres.slice(0, 3).join(", ")}
-            </p>
-          )}
-          {series.sources?.md && series.langCounts && (
-            <p className="lang-counts" aria-label="Capitoli per lingua">
-              {Object.entries(series.langCounts).map(([l, n]) => (
-                <span key={l} className={`lang-chip lang-${l === "it" ? "it" : "other"}`}>
+          <span className="sd-meta">{[series.type, series.status, series.year].filter(Boolean).join(" · ")}</span>
+          <span className="sd-meta sd-rating">
+            {series.rating && (
+              <>
+                <StarIcon />
+                <b>{series.rating}</b>
+                {" · "}
+              </>
+            )}
+            {series.volumes.length} {series.volumes.length === 1 ? "volume" : "volumi"} · {chapters.length} cap.
+          </span>
+          {series.sources?.md && (
+            <span className="sd-tags">
+              {Object.entries(series.langCounts ?? {}).map(([l, n]) => (
+                <span key={l} className={`sd-tag is-${l === "it" ? "it" : "other"}`}>
                   {l.toUpperCase()} {n}
                 </span>
               ))}
-            </p>
-          )}
-          <div className="series-progress" aria-label={`Letti ${readCount} capitoli su ${chapters.length}`}>
-            <span className="bar" aria-hidden="true">
-              <i style={{ width: `${chapters.length ? (readCount / chapters.length) * 100 : 0}%` }} />
+              {series.sources.mw && <span className="sd-tag is-mw">MW</span>}
+              <span className="sd-tag is-md">MD</span>
             </span>
-            <span aria-hidden="true">
-              {readCount}/{chapters.length}
-            </span>
-          </div>
-          {series.plot && (
-            <>
-              <p className={`series-plot${plotOpen ? " is-open" : ""}`}>{series.plot}</p>
-              <button className="link-btn" onClick={() => setPlotOpen(!plotOpen)} aria-expanded={plotOpen}>
-                {plotOpen ? "Meno" : "Altro"}
-              </button>
-            </>
           )}
         </div>
       </section>
@@ -367,111 +369,138 @@ export function SeriesPage() {
       {state.data?.stale && <p className="notice">Sei offline: questa è la copia salvata sul telefono.</p>}
 
       {startChapter && (
-        <div className="next-bar">
-          <button className="next-main" onClick={() => navigate(`/read/${id}/${slug}/${startChapter.id}`)}>
-            <Icon name="play" size={14} filled />
-            <strong>{startChapter.title}</strong>
-            <span className="next-meta">
-              {[
-                resume && resumePage > 0 ? `pag. ${resumePage + 1}` : null,
-                startVolume && startVolume.name !== "Capitoli" ? startVolume.name.replace("Volume", "Vol.") : null,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
+        <>
+          <button className="sd-cta" onClick={() => navigate(`/read/${id}/${slug}/${startChapter.id}`)}>
+            <PlayIcon />
+            <b>
+              {ctaVerb}: {lowerFirst(startChapter.title)}
+            </b>
+            <span>
+              {resume && resumePage > 0
+                ? `pag. ${resumePage + 1}`
+                : startVolume && startVolume.name !== "Capitoli"
+                  ? startVolume.name.replace("Volume", "Vol.")
+                  : ""}
             </span>
           </button>
-          <button
-            className="next-download"
-            disabled={nextToDownload.length === 0}
-            onClick={() => setConfirmDownload(true)}
-            aria-label={
-              nextToDownload.length ? `Scarica i prossimi ${nextToDownload.length} capitoli` : "Prossimi capitoli già scaricati"
-            }
-          >
-            <Icon name={nextToDownload.length ? "download" : "check"} size={18} />
-          </button>
-        </div>
+          <div className="sd-progress" aria-label={`Letti ${readCount} capitoli su ${chapters.length}`}>
+            <span className="sd-progress-bar" aria-hidden="true">
+              <i style={{ width: `${chapters.length ? (readCount / chapters.length) * 100 : 0}%` }} />
+            </span>
+            <span aria-hidden="true">
+              {readCount} di {chapters.length}
+            </span>
+          </div>
+        </>
       )}
 
-      {series.sources?.mw && series.sources.md && (
-        <button className="source-row" onClick={() => setSourceOpen(true)} aria-haspopup="dialog">
-          <span className="source-row-label">Fonte</span>
-          <span className="source-row-value">
-            {{ auto: "Automatica", mw: "MangaWorld", md: "MangaDex" }[getSeriesSource(id)]}
-            {getSeriesSource(id) === "auto" && <span> · MangaWorld e MangaDex</span>}
-          </span>
-          <Icon name="chevron" size={16} />
-        </button>
-      )}
-
-      <div className="list-head">
-        <div className="segmented" role="tablist" aria-label="Contenuto">
-          <button role="tab" aria-selected={tab === "volumes"} onClick={() => setTab("volumes")}>
-            Volumi
-          </button>
+      <div ref={tabsAnchor} aria-hidden="true" />
+      <div className="sd-tabs" role="tablist" aria-label="Sezioni della serie">
+        {TABS.map((t) => (
           <button
+            key={t.id}
             role="tab"
-            aria-selected={tab === "bookmarks"}
+            aria-selected={tab === t.id}
             onClick={() => {
-              setTab("bookmarks");
-              setSelected(null);
+              setTab(t.id);
+              if (t.id !== "chapters") setSelected(null);
+              // Con la pagina già scorsa oltre la testata, la nuova scheda parte dall'inizio sotto le schede
+              const anchorEl = tabsAnchor.current;
+              const bar = topRef.current?.offsetHeight ?? 0;
+              if (anchorEl && anchorEl.getBoundingClientRect().top < bar) {
+                const target = anchorEl.getBoundingClientRect().top + window.scrollY - bar;
+                requestAnimationFrame(() => window.scrollTo({ top: target }));
+              }
             }}
           >
-            Segnalibri{bookmarks && bookmarks.length > 0 ? ` (${bookmarks.length})` : ""}
+            {t.label}
           </button>
-        </div>
-        {tab === "volumes" && (
-          <div className="list-tools">
-            <button
-              className={`icon-btn${selecting ? " is-on" : ""}`}
-              onClick={() => (selecting ? setSelected(null) : startSelection())}
-              aria-pressed={selecting}
-              aria-label={selecting ? "Chiudi la selezione" : "Seleziona capitoli"}
-            >
-              <Icon name="select" size={20} />
-            </button>
-            <button className="icon-btn" onClick={() => setNewestFirst(!newestFirst)} aria-label="Inverti ordine">
-              <Icon name="sort" size={20} />
-            </button>
-          </div>
-        )}
+        ))}
       </div>
 
-      {tab === "volumes" ? (
+      {tab === "chapters" && (
         <div className={selecting ? "is-selecting" : undefined}>
-          {listMode === "all" ? (
-            ordered(series.volumes).map((v) => renderVolume(v, `a:${v.name}`))
+          <div className="sd-filters">
+            {FILTERS.map((f) => (
+              <button key={f.id} className="sd-chip" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
+                {f.label}
+              </button>
+            ))}
+            <span className="sd-spacer" />
+            <button
+              className={`sd-tool${selecting ? " is-on" : ""}`}
+              onClick={() => (selecting ? setSelected(null) : startSelection())}
+              aria-pressed={selecting}
+              aria-label={selecting ? "Chiudi la selezione" : "Seleziona più capitoli"}
+            >
+              <SelectIcon />
+            </button>
+            <button className="sd-tool sd-tool-end" onClick={() => setNewestFirst(!newestFirst)} aria-label="Inverti l'ordine">
+              <SortIcon />
+            </button>
+          </div>
+
+          {ordered.length === 0 ? (
+            <p className="notice">
+              {filter === "unread" ? "Hai letto tutti i capitoli disponibili." : "Nessun capitolo scaricato di questa serie."}
+            </p>
           ) : (
-            <>
-              {/* I capitoli già letti stanno in un'unica riga in alto, chiusa all'inizio */}
-              {split.done.length > 0 && (
-                <section className="read-section">
-                  <button className="read-section-head" onClick={() => setReadOpen(!readOpen)} aria-expanded={readOpen}>
-                    <Icon name="check" size={14} />
-                    <span>{readLabel(split.done, volumeStats)}</span>
-                    <span className="read-section-toggle">{readOpen ? "Nascondi" : "Mostra"}</span>
-                  </button>
-                  {readOpen && ordered(split.done).map((v) => renderVolume(v, `r:${v.name}`))}
-                </section>
-              )}
-              {split.unread.length > 0 ? (
-                ordered(split.unread).map((v) => renderVolume(v, `u:${v.name}`))
-              ) : (
-                <p className="notice">Hai letto tutti i capitoli disponibili.</p>
-              )}
-            </>
+            ordered.map((v) => {
+              const stats = volumeStats.get(v.name) ?? { read: 0, total: v.chapters.length };
+              return (
+                <VolumeBlock
+                  key={v.name}
+                  volume={v}
+                  stats={stats}
+                  newestFirst={newestFirst}
+                  open={filter === "downloaded" || open.has(v.name)}
+                  onToggle={() => toggleVolume(v.name)}
+                  read={read}
+                  positions={pos}
+                  currentId={resume?.id}
+                  fresh={fresh}
+                  downloaded={downloaded}
+                  jobs={jobs}
+                  onDownload={(ids) => enqueue(series, ids)}
+                  onRead={(c) => navigate(`/read/${id}/${slug}/${c.id}`)}
+                  onToggleRead={(c) => setChaptersRead(id, [c.id], !read.has(c.id))}
+                  onToggleVolumeRead={() => {
+                    const full = series.volumes.find((x) => x.name === v.name) ?? v;
+                    const all = full.chapters.every((c) => read.has(c.id));
+                    void markRead(
+                      full.chapters.map((c) => c.id),
+                      !all,
+                      `${v.name} segnato ${all ? "da leggere" : "come letto"}`,
+                    );
+                  }}
+                  selected={selected}
+                  onLongPress={(c) => (selecting ? pickChapter(c.id, true) : startSelection([c.id]))}
+                  onLongPressVolume={() => startSelection(v.chapters.map((c) => c.id))}
+                  onPick={(c, range) => pickChapter(c.id, range)}
+                  onPickVolume={() => pickVolume(v)}
+                />
+              );
+            })
+          )}
+
+          {series.sources?.md && (
+            <p className="source-credits">
+              {series.sources.mw ? "Capitoli da MangaWorld e MangaDex." : "Dati e capitoli da MangaDex."} I capitoli di MangaDex sono
+              tradotti dai gruppi indicati.
+            </p>
           )}
         </div>
-      ) : (
-        <BookmarkList bookmarks={bookmarks ?? []} />
       )}
 
-      {series.sources?.md && tab === "volumes" && (
-        <p className="source-credits">
-          {series.sources.mw ? "Capitoli da MangaWorld e MangaDex." : "Dati e capitoli da MangaDex."} I capitoli di MangaDex sono tradotti
-          dai gruppi indicati.
-        </p>
+      {tab === "info" && <InfoTab series={series} chapterCount={chapters.length} onSource={() => setSourceOpen(true)} />}
+
+      {tab === "bookmarks" && (
+        <div className="sd-pane">
+          <BookmarkList bookmarks={bookmarks ?? []} />
+        </div>
       )}
+
+      {tab === "similar" && <SimilarTab series={series} />}
 
       {sourceOpen && (
         <SourceSheet
@@ -489,26 +518,6 @@ export function SeriesPage() {
           }}
           onClose={() => setSourceOpen(false)}
         />
-      )}
-
-      {confirmDownload && nextToDownload.length > 0 && (
-        <ConfirmDialog
-          title={nextToDownload.length === 1 ? "Scaricare il prossimo capitolo?" : `Scaricare i prossimi ${nextToDownload.length} capitoli?`}
-          confirmLabel={nextToDownload.length === 1 ? "Scarica" : `Scarica ${nextToDownload.length}`}
-          onConfirm={() => {
-            enqueue(series, nextToDownload.map((c) => c.id));
-            setConfirmDownload(false);
-          }}
-          onCancel={() => setConfirmDownload(false)}
-        >
-          <p>Li salvo sul telefono per leggerli anche senza connessione:</p>
-          <ul>
-            {nextToDownload.map((c) => (
-              <li key={c.id}>{c.title}</li>
-            ))}
-          </ul>
-          <p>Restano finché non li elimini dalla pagina Download. Puoi seguire lo scaricamento lì.</p>
-        </ConfirmDialog>
       )}
 
       {selected && (
@@ -541,35 +550,166 @@ export function SeriesPage() {
         </div>
       )}
     </div>
-    </ShowSources.Provider>
   );
 }
 
-/** "Volumi 00–02 già letti" se i letti sono volumi interi e consecutivi, altrimenti il numero di capitoli */
-function readLabel(done: Volume[], stats: Map<string, { read: number; total: number }>): string {
-  const whole = done.every((v) => {
-    const s = stats.get(v.name);
-    return s && s.read === s.total;
-  });
-  const n = done.reduce((sum, v) => sum + v.chapters.length, 0);
-  const num = (name: string) => /(\d+)\s*$/.exec(name)?.[1];
-  if (whole && done.length > 1) {
-    const first = num(done[0].name);
-    const last = num(done[done.length - 1].name);
-    if (first && last) return `Volumi ${first}–${last} già letti`;
-  }
-  if (whole && done.length === 1) return `${done[0].name} già letto`;
-  return `${n} ${n === 1 ? "capitolo già letto" : "capitoli già letti"}`;
-}
-
-function BackBar({ children }: { children?: React.ReactNode }) {
+function BackButton() {
   const navigate = useNavigate();
   return (
-    <div className="topbar">
-      <button className="icon-btn" onClick={() => (history.length > 1 ? navigate(-1) : navigate("/"))} aria-label="Indietro">
-        <Icon name="back" />
-      </button>
-      {children && <span className="topbar-end">{children}</span>}
+    <button className="sd-top-back" onClick={() => (history.length > 1 ? navigate(-1) : navigate("/"))} aria-label="Indietro">
+      <BackIcon />
+    </button>
+  );
+}
+
+// ---------- Info ----------
+
+/** Lunghezza oltre la quale la trama si accorcia con "Altro" */
+const PLOT_SHORT = 170;
+
+function InfoTab({ series, chapterCount, onSource }: { series: Series; chapterCount: number; onSource: () => void }) {
+  const [plotOpen, setPlotOpen] = useState(false);
+  const long = series.plot.length > PLOT_SHORT;
+  const plot = long && !plotOpen ? `${series.plot.slice(0, PLOT_SHORT).trimEnd()}… ` : `${series.plot} `;
+  const counts = (c: Record<string, number> | undefined) =>
+    Object.entries(c ?? {})
+      .map(([l, n]) => `${languageName(l).toLowerCase()} ${n}`)
+      .join(", ");
+  const mwText = counts(series.sourceCounts?.mw) || (series.sources?.md ? "" : `italiano ${chapterCount}`);
+  const mdText = counts(series.sourceCounts?.md) || counts(series.sources?.mw ? undefined : series.langCounts);
+  const pref = getSeriesSource(series.id);
+  const rows: [string, React.ReactNode][] = [];
+  if (series.author)
+    rows.push([
+      "Autore",
+      <Link key="a" to={`/search?author=${encodeURIComponent(series.author)}`}>
+        {series.author}
+      </Link>,
+    ]);
+  if (series.type) rows.push(["Tipo", series.year ? `${series.type}, dal ${series.year}` : series.type]);
+  if (series.status) rows.push(["Stato", `${series.status} · ${series.volumes.length} ${series.volumes.length === 1 ? "volume" : "volumi"}`]);
+  if (series.rating) rows.push(["Voto", `${series.rating} su ${isMdId(series.id) ? "MangaDex" : "MangaWorld"}`]);
+  if (series.altTitles) rows.push(["Altri titoli", series.altTitles]);
+
+  return (
+    <div className="sd-pane">
+      {series.plot && (
+        <>
+          <h2 className="sd-h2">Trama</h2>
+          <p className="sd-plot">
+            {plot}
+            {long && (
+              <button className="sd-more" onClick={() => setPlotOpen(!plotOpen)} aria-expanded={plotOpen}>
+                {plotOpen ? "Meno" : "Altro"}
+              </button>
+            )}
+          </p>
+        </>
+      )}
+
+      {rows.length > 0 && (
+        <dl className="sd-facts">
+          {rows.map(([k, v]) => (
+            <div key={k}>
+              <dt>{k}</dt>
+              <dd>{v}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+
+      <h2 className="sd-h2">Dove si legge</h2>
+      <div className="sd-where">
+        {series.sources?.mw !== false && !isMdId(series.id) && (
+          <div className="sd-where-row">
+            <span className="sd-tag is-mw">MW</span>
+            <span className="sd-where-name">MangaWorld</span>
+            <span className="sd-where-count">{mwText}</span>
+          </div>
+        )}
+        {series.sources?.md && (
+          <div className="sd-where-row">
+            <span className="sd-tag is-md">MD</span>
+            <span className="sd-where-name">MangaDex</span>
+            <span className="sd-where-count">{mdText}</span>
+          </div>
+        )}
+        {series.sources?.mw && series.sources.md && (
+          <button className="sd-where-row sd-where-source" onClick={onSource} aria-haspopup="dialog">
+            <span>
+              Fonte <b>{{ auto: "automatica", mw: "solo MangaWorld", md: "solo MangaDex" }[pref]}</b>
+              {pref === "auto" ? " · per ogni capitolo la lingua preferita" : ""}
+            </span>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6e7380" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+              <path d="M9 6l6 6-6 6" />
+            </svg>
+          </button>
+        )}
+      </div>
+
+      {series.genres.length > 0 && (
+        <>
+          <h2 className="sd-h2 sd-h2-genres">Generi</h2>
+          <div className="sd-genres">
+            {series.genres.map((g) => {
+              const slug = ALL_GENRES.find((x) => x.label.toLowerCase() === g.toLowerCase())?.slug;
+              return slug ? (
+                <Link key={g} className="sd-genre" to={`/catalog/genre/${slug}`}>
+                  {g}
+                </Link>
+              ) : (
+                <span key={g} className="sd-genre">
+                  {g}
+                </span>
+              );
+            })}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+// ---------- Simili ----------
+
+/** Dello stesso autore e dello stesso genere, dall'archivio di MangaWorld */
+function SimilarTab({ series }: { series: Series }) {
+  const genre = series.genres.map((g) => ALL_GENRES.find((x) => x.label.toLowerCase() === g.toLowerCase())).find(Boolean);
+  const data = useAsync(
+    async (signal) => {
+      const notThis = (s: SeriesSummary) => s.id !== series.id;
+      const [byAuthor, byGenre] = await Promise.all([
+        series.author ? searchArchive({ author: series.author }, 1, signal).then((r) => r.items.filter(notThis)).catch(() => []) : [],
+        genre ? searchArchive({ genre: genre.slug, sort: "most_read" }, 1, signal).then((r) => r.items.filter(notThis)).catch(() => []) : [],
+      ]);
+      return { byAuthor, byGenre: byGenre.filter((s) => !byAuthor.some((a) => a.id === s.id)).slice(0, 12) };
+    },
+    [series.id],
+  );
+  if (!data.data) return <p className="notice">{data.status === "error" ? data.error.message : "Carico…"}</p>;
+  const { byAuthor, byGenre } = data.data;
+  if (byAuthor.length === 0 && byGenre.length === 0) return <p className="notice">Nessuna serie simile trovata.</p>;
+  const grid = (items: SeriesSummary[]) => (
+    <div className="grid">
+      {items.map((s) => (
+        <SeriesCard key={s.id} id={s.id} slug={s.slug} title={s.title} cover={s.cover} meta={[s.type, s.status?.toLowerCase()].filter(Boolean).join(", ")} />
+      ))}
+    </div>
+  );
+  return (
+    <div className="sd-pane">
+      {byAuthor.length > 0 && (
+        <>
+          <h2 className="sd-h2">Di {series.author}</h2>
+          {grid(byAuthor)}
+        </>
+      )}
+      {byGenre.length > 0 && genre && (
+        <>
+          <h2 className="sd-h2 sd-h2-genres">Altre serie {genre.label.toLowerCase()} più lette</h2>
+          {grid(byGenre)}
+        </>
+      )}
     </div>
   );
 }
@@ -680,10 +820,8 @@ function useLongPress(onLong: () => void, ms = 450) {
 
 interface VolumeProps {
   volume: Volume;
-  /** Scritta a destra del nome, es. "3 di 9" */
-  meta: string;
-  /** Quota del volume letta, per la barra sotto il nome */
-  ratio: number;
+  /** Letti e totali del volume intero */
+  stats: { read: number; total: number };
   newestFirst: boolean;
   open: boolean;
   onToggle: () => void;
@@ -701,34 +839,44 @@ interface VolumeProps {
   /** null fuori dalla modalità selezione */
   selected: Set<string> | null;
   onLongPress: (c: Chapter) => void;
+  onLongPressVolume: () => void;
   onPick: (c: Chapter, range: boolean) => void;
   onPickVolume: () => void;
 }
 
 function VolumeBlock(p: VolumeProps) {
-  const { volume, read, downloaded, jobs, selected } = p;
+  const { volume, read, downloaded, jobs, selected, stats } = p;
   const chapters = p.newestFirst ? [...volume.chapters].reverse() : volume.chapters;
-  const readCount = volume.chapters.filter((c) => read.has(c.id)).length;
-  const missing = volume.chapters.filter((c) => !downloaded.has(c.id) && !jobs.has(c.id)).map((c) => c.id);
-  const complete = volume.chapters.every((c) => downloaded.has(c.id));
-  const allRead = readCount === volume.chapters.length && readCount > 0;
+  const allRead = stats.read === stats.total && stats.total > 0;
   const pickedCount = selected ? volume.chapters.filter((c) => selected.has(c.id)).length : 0;
   const pickState = pickedCount === 0 ? "none" : pickedCount === volume.chapters.length ? "all" : "some";
+  const press = useLongPress(p.onLongPressVolume);
 
   return (
-    <section className={`volume${p.open ? " is-open" : ""}`}>
-      <div className="volume-head">
-        <button className="volume-toggle" onClick={p.onToggle} aria-expanded={p.open}>
-          <Icon name="chevron" size={16} />
-          <span className="volume-text">
-            <span className="volume-line">
-              <span className="volume-name">{volume.name}</span>
-              <span className="volume-meta">
-                {selected && pickedCount > 0 ? `${pickedCount} selezionati` : p.meta}
+    <section className={`sd-volume${p.open ? " is-open" : ""}${allRead ? " is-done" : ""}`}>
+      <div className="sd-volume-head">
+        <button
+          className="sd-volume-toggle"
+          {...press.handlers}
+          onClick={() => {
+            if (press.fired.current) {
+              press.fired.current = false;
+              return;
+            }
+            p.onToggle();
+          }}
+          aria-expanded={p.open}
+        >
+          <ChevronIcon open={p.open} />
+          <span className="sd-volume-text">
+            <span className="sd-volume-line">
+              <span className="sd-volume-name">{volume.name}</span>
+              <span className="sd-volume-meta">
+                {selected && pickedCount > 0 ? `${pickedCount} selezionati` : allRead ? "letto" : `${stats.read} di ${stats.total}`}
               </span>
             </span>
-            <span className="bar volume-bar" aria-hidden="true">
-              <i style={{ width: `${p.ratio * 100}%` }} />
+            <span className="sd-volume-bar" aria-hidden="true">
+              <i style={{ width: `${stats.total ? (stats.read / stats.total) * 100 : 0}%` }} />
             </span>
           </span>
         </button>
@@ -741,26 +889,18 @@ function VolumeBlock(p: VolumeProps) {
             aria-label={`Seleziona tutto ${volume.name}`}
           />
         ) : (
-          <>
-            <button
-              className={`read-dot volume-read${allRead ? " is-on" : readCount > 0 ? " is-partial" : ""}`}
-              onClick={p.onToggleVolumeRead}
-              aria-pressed={allRead}
-              aria-label={allRead ? `Segna ${volume.name} come da leggere` : `Segna tutto ${volume.name} come letto`}
-            />
-            <button
-              className={`icon-btn dl-btn${complete ? " is-done" : ""}`}
-              disabled={complete || missing.length === 0}
-              onClick={() => p.onDownload(missing)}
-              aria-label={complete ? `${volume.name} scaricato` : `Scarica ${volume.name}`}
-            >
-              <Icon name={complete ? "check" : "download"} size={18} />
-            </button>
-          </>
+          <button
+            className="sd-circle sd-circle-end"
+            onClick={p.onToggleVolumeRead}
+            aria-pressed={allRead}
+            aria-label={allRead ? `Segna ${volume.name} come da leggere` : `Segna ${volume.name} come letto`}
+          >
+            <ReadCircle on={allRead} />
+          </button>
         )}
       </div>
       {p.open && (
-        <ul className="chapter-list">
+        <ul className="sd-chapters">
           {chapters.map((c) => (
             <ChapterRow
               key={c.id}
@@ -785,19 +925,6 @@ function VolumeBlock(p: VolumeProps) {
   );
 }
 
-const MONTHS = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
-
-/** "11 Novembre 2020" → "11 nov 2020", per stare sulla stessa riga del titolo */
-/** Mostrare lingua e fonte su ogni capitolo: solo per le serie con capitoli di MangaDex */
-const ShowSources = createContext(false);
-const LANGS: Record<string, string> = { it: "Italiano", en: "Inglese" };
-
-export function shortDate(date: string): string {
-  const m = /^(\d{1,2})\s+([a-zà-ù]+)\s+(\d{4})$/i.exec(date.trim());
-  if (!m || !MONTHS.includes(m[2].toLowerCase())) return date;
-  return `${m[1]} ${m[2].slice(0, 3).toLowerCase()} ${m[3]}`;
-}
-
 function ChapterRow(p: {
   chapter: Chapter;
   isRead: boolean;
@@ -816,32 +943,29 @@ function ChapterRow(p: {
   onPick: (range: boolean) => void;
 }) {
   const { chapter: c, isRead, isDown, job, position, isCurrent, picked } = p;
-  const showSources = useContext(ShowSources);
   const selecting = picked !== null;
   const press = useLongPress(p.onLongPress);
   // La pagina raggiunta si mostra per i capitoli iniziati e non finiti
   const showPage = position && !isRead && position.page > 0;
+  // La lingua si indica solo quando non è l'italiano
+  const lang = c.lang && c.lang !== "it" ? c.lang : undefined;
 
   return (
-    <li className={`chapter${isRead ? " is-read" : ""}${picked ? " is-picked" : ""}`}>
+    <li className={`sd-chapter${isRead ? " is-read" : ""}${isCurrent ? " is-current" : ""}${picked ? " is-picked" : ""}`}>
       {selecting ? (
-        <span className={`pick${picked ? " is-all" : ""}`} aria-hidden="true" onClick={() => p.onPick(false)} />
+        <span className={`pick sd-pick${picked ? " is-all" : ""}`} aria-hidden="true" onClick={() => p.onPick(false)} />
       ) : (
         <button
-          className={`read-dot${isRead ? " is-on" : isCurrent ? " is-current" : ""}`}
+          className="sd-circle sd-circle-start"
           onClick={p.onToggleRead}
           aria-label={isRead ? `Segna ${c.title} come da leggere` : `Segna ${c.title} come letto`}
           aria-pressed={isRead}
-        />
-      )}
-      {c.source && showSources && (
-        <span className="chapter-src" aria-label={`${LANGS[c.lang ?? "it"] ?? c.lang}, da ${c.source === "md" ? "MangaDex" : "MangaWorld"}`}>
-          <span className={`lang-chip lang-${c.lang === "it" ? "it" : "other"}`}>{(c.lang ?? "it").toUpperCase()}</span>
-          <span className="src-chip">{c.source === "md" ? "MD" : "MW"}</span>
-        </span>
+        >
+          <ReadCircle on={isRead} />
+        </button>
       )}
       <button
-        className="chapter-main"
+        className="sd-chapter-main"
         {...press.handlers}
         role={selecting ? "checkbox" : undefined}
         aria-checked={selecting ? !!picked : undefined}
@@ -854,31 +978,29 @@ function ChapterRow(p: {
           else p.onRead();
         }}
       >
-        <span className="chapter-title">{c.title}</span>
+        <span className="sd-chapter-title">{c.title}</span>
         {p.isNew && <span className="new-badge">Nuovo</span>}
-        {(c.date || c.group) && (
-          <span className="chapter-date">{[c.group && `Tradotto da ${c.group}`, c.date && shortDate(c.date)].filter(Boolean).join(" · ")}</span>
+        {lang && (
+          <span className="sd-lang" aria-label={languageName(lang)}>
+            {lang.toUpperCase()}
+          </span>
         )}
+        {showPage && <span className="sd-page">pag. {position.page + 1}</span>}
       </button>
-      {showPage && <span className={`page-badge${isCurrent ? "" : " is-soft"}`}>Pag. {position.page + 1}</span>}
       {selecting ? null : job ? (
-        <button
-          className="icon-btn dl-btn"
-          onClick={() => cancel(c.id)}
-          aria-label={`Download di ${c.title}: ${job.done} di ${job.total || "?"} pagine`}
-        >
+        <button className="sd-dl" onClick={() => cancel(c.id)} aria-label={`Download di ${c.title}: ${job.done} di ${job.total || "?"} pagine`}>
           <span className="dl-progress">
             {job.status === "error" ? "!" : job.total ? `${Math.round((job.done / job.total) * 100)}%` : "…"}
           </span>
         </button>
       ) : (
         <button
-          className={`icon-btn dl-btn${isDown ? " is-done" : ""}`}
+          className={`sd-dl${isDown ? " is-done" : ""}`}
           disabled={isDown}
           onClick={p.onDownload}
           aria-label={isDown ? `${c.title} scaricato` : `Scarica ${c.title}`}
         >
-          <Icon name={isDown ? "check" : "download"} size={18} />
+          <DownloadIcon done={isDown} />
         </button>
       )}
     </li>
