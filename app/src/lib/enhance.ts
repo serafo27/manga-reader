@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { getConfig } from "./config";
 
-export { autoLevels, sharpen, upscaleFactor } from "./enhancePixels";
+export { enhancePage, isGrayscale, upscaleFactor } from "./enhancePixels";
 
 // ---------- Collegamento con il lettore ----------
 

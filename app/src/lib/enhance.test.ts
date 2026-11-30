@@ -1,36 +1,61 @@
 import { describe, expect, it } from "vitest";
-import { autoLevels, sharpen, upscaleFactor } from "./enhance";
+import { enhancePage, isGrayscale, upscaleFactor } from "./enhancePixels";
 
 const gray = (values: number[]) => new Uint8ClampedArray(values.flatMap((v) => [v, v, v, 255]));
+const at = (d: Uint8ClampedArray, p: number) => d[p * 4];
 
 describe("migliora le pagine", () => {
   it("porta la carta grigia al bianco e l'inchiostro sbiadito al nero", () => {
-    // Una scansione sbiadita: carta a 200, inchiostro a 60
-    const d = gray([...Array(90).fill(200), ...Array(10).fill(60)]);
-    autoLevels(d);
-    expect(d[0]).toBe(255);
-    expect(d[90 * 4]).toBe(0);
+    // 20×10: carta a 200, una banda di inchiostro a 60
+    const w = 20;
+    const h = 10;
+    const d = gray(Array.from({ length: w * h }, (_, p) => (p % w >= 8 && p % w < 12 ? 60 : 200)));
+    enhancePage(d, w, h, { scale: 1 });
+    expect(at(d, 2)).toBeGreaterThan(245);
+    expect(at(d, 5 * w + 10)).toBeLessThan(10);
   });
 
-  it("lascia stare le pagine quasi uniformi", () => {
-    const d = gray(Array(100).fill(240));
-    autoLevels(d);
-    expect(d[0]).toBe(240);
+  it("smorza la grana nelle zone piatte", () => {
+    const w = 40;
+    const h = 40;
+    // Carta a 230 con grana ±3, e un bordo scuro per avere un contrasto vero
+    const vals = Array.from({ length: w * h }, (_, p) => (p % w < 4 ? 30 : 230 + ((p * 7919) % 7) - 3));
+    const d = gray(vals);
+    const spread = (x: Uint8ClampedArray) => {
+      const v = Array.from({ length: 100 }, (_, k) => at(x, (20 + Math.floor(k / 10)) * w + 20 + (k % 10)));
+      return Math.max(...v) - Math.min(...v);
+    };
+    const before = spread(d);
+    enhancePage(d, w, h, { scale: 1 });
+    expect(spread(d)).toBeLessThan(before);
   });
 
-  it("rende più netto un bordo", () => {
-    // Riga di 6 pixel: 3 chiari e 3 scuri
-    const d = gray([180, 180, 180, 80, 80, 80]);
-    sharpen(d, 6, 1, 1);
-    expect(d[2 * 4]).toBeGreaterThan(180);
-    expect(d[3 * 4]).toBeLessThan(80);
-    expect(d[3]).toBe(255);
+  it("rende più netto un bordo vero", () => {
+    const w = 12;
+    const h = 3;
+    const d = gray(Array.from({ length: w * h }, (_, p) => (p % w < 6 ? 220 : 40)));
+    enhancePage(d, w, h, { scale: 1 });
+    // Il lato chiaro accanto al bordo diventa bianco pieno, quello scuro nero pieno
+    expect(at(d, w + 5)).toBeGreaterThanOrEqual(250);
+    expect(at(d, w + 6)).toBeLessThanOrEqual(5);
   });
 
-  it("ingrandisce fino allo schermo, al massimo il doppio e non oltre i 12 megapixel", () => {
+  it("una pagina in bianco e nero resta grigia, una a colori tiene la sua tinta", () => {
+    expect(isGrayscale(gray([10, 128, 250]))).toBe(true);
+    const w = 10;
+    const h = 10;
+    const d = new Uint8ClampedArray(Array.from({ length: w * h }, (_, p) => (p < 50 ? [200, 120, 100, 255] : [60, 40, 30, 255])).flat());
+    expect(isGrayscale(d)).toBe(false);
+    enhancePage(d, w, h, { scale: 1 });
+    // Il rosso resta più forte del verde e del blu
+    expect(d[0]).toBeGreaterThan(d[1]);
+    expect(d[1]).toBeGreaterThan(d[2]);
+  });
+
+  it("ingrandisce fino allo schermo, al massimo il doppio e non oltre gli 8 megapixel", () => {
     expect(upscaleFactor(800, 1200, 1170)).toBeCloseTo(1.4625);
     expect(upscaleFactor(400, 600, 1170)).toBe(2);
     expect(upscaleFactor(1600, 2400, 1170)).toBe(1);
-    expect(upscaleFactor(800, 12000, 1600)).toBeCloseTo(Math.sqrt(12e6 / 9.6e6));
+    expect(upscaleFactor(800, 12000, 1600)).toBe(1);
   });
 });

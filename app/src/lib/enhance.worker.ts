@@ -1,6 +1,16 @@
-// Elabora una pagina fuori dal thread principale: la scarica, la ingrandisce, ne sistema i livelli e la
-// rende più nitida, poi la restituisce come JPEG
-import { autoLevels, sharpen, upscaleFactor } from "./enhancePixels";
+// Elabora una pagina fuori dal thread principale: la scarica, la ingrandisce a passi, la migliora
+// (vedi enhancePage) e la restituisce come JPEG
+import { enhancePage, upscaleFactor } from "./enhancePixels";
+
+/** Ridisegna l'immagine a una nuova misura con l'interpolazione migliore del browser */
+function resize(src: CanvasImageSource, w: number, h: number): OffscreenCanvas {
+  const c = new OffscreenCanvas(w, h);
+  const ctx = c.getContext("2d")!;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(src, 0, 0, w, h);
+  return c;
+}
 
 self.onmessage = async (e: MessageEvent<{ id: number; url: string; targetWidth: number }>) => {
   const { id, url, targetWidth } = e.data;
@@ -11,16 +21,17 @@ self.onmessage = async (e: MessageEvent<{ id: number; url: string; targetWidth: 
     const s = upscaleFactor(bitmap.width, bitmap.height, targetWidth);
     const w = Math.round(bitmap.width * s);
     const h = Math.round(bitmap.height * s);
-    const canvas = new OffscreenCanvas(w, h);
-    const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(bitmap, 0, 0, w, h);
+    // Ingrandimenti forti in due passi: i contorni restano più puliti che in un salto solo
+    let source: CanvasImageSource = bitmap;
+    if (s > 1.4) {
+      const mid = Math.sqrt(s);
+      source = resize(bitmap, Math.round(bitmap.width * mid), Math.round(bitmap.height * mid));
+    }
+    const canvas = resize(source, w, h);
     bitmap.close();
+    const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
     const img = ctx.getImageData(0, 0, w, h);
-    autoLevels(img.data);
-    // Dopo l'ingrandimento i contorni sono più morbidi: serve un po' più di nitidezza
-    sharpen(img.data, w, h, s > 1.2 ? 0.9 : 0.6);
+    enhancePage(img.data, w, h, { scale: s });
     ctx.putImageData(img, 0, 0);
     const blob = await canvas.convertToBlob({ type: "image/jpeg", quality: 0.92 });
     self.postMessage({ id, blob });
