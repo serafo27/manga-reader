@@ -451,14 +451,6 @@ export function SeriesPage() {
               <DownloadIcon done={nextToDownload.length === 0} />
             </button>
           </div>
-          <div className="sd-progress" aria-label={`Letti ${readCount} capitoli su ${chapters.length}`}>
-            <span className="sd-progress-bar" aria-hidden="true">
-              <i style={{ width: `${chapters.length ? (readCount / chapters.length) * 100 : 0}%` }} />
-            </span>
-            <span aria-hidden="true">
-              {readCount} di {chapters.length}
-            </span>
-          </div>
         </>
       )}
 
@@ -488,19 +480,31 @@ export function SeriesPage() {
 
       {tab === "chapters" && (
         <div className={selecting ? "is-selecting" : undefined}>
-          <div className="sd-filters">
+          {/* Avanzamento della serie, che apre i già letti, con filtri e selezione accanto */}
+          <div className="sd-bar">
+            {split && doneVolumes.length > 0 ? (
+              <button className="sd-bar-progress" onClick={() => setReadOpen(!readOpen)} aria-expanded={readOpen}>
+                <ProgressText read={readCount} total={chapters.length} more={readOpen ? "Nascondi i letti" : "Mostra i letti"} />
+              </button>
+            ) : (
+              <div className="sd-bar-progress">
+                <ProgressText read={readCount} total={chapters.length} />
+              </div>
+            )}
             <button
-              className={`sd-filter-btn${filter !== "all" || newestFirst ? " is-on" : ""}`}
+              className={`sd-square${filter !== "all" || newestFirst ? " is-on" : ""}`}
               onClick={() => setFiltersOpen(true)}
               aria-haspopup="dialog"
+              aria-label={
+                filter === "all" && !newestFirst
+                  ? "Filtri"
+                  : `Filtri: ${FILTERS.find((f) => f.id === filter)?.label}${newestFirst ? ", dall'ultimo" : ""}`
+              }
             >
-              <Icon name="filter" size={16} />
-              {filter === "all" ? "Filtri" : FILTERS.find((f) => f.id === filter)?.label}
-              {newestFirst && <span className="sd-filter-extra">· dall'ultimo</span>}
+              <Icon name="filter" size={18} />
             </button>
-            <span className="sd-spacer" />
             <button
-              className={`sd-tool${selecting ? " is-on" : ""}`}
+              className={`sd-square${selecting ? " is-on" : ""}`}
               onClick={() => (selecting ? setSelected(null) : startSelection())}
               aria-pressed={selecting}
               aria-label={selecting ? "Chiudi la selezione" : "Seleziona più capitoli"}
@@ -512,14 +516,9 @@ export function SeriesPage() {
           {split ? (
             <>
               {/* I capitoli già letti stanno in un'unica riga in cima, chiusa all'inizio */}
-              {doneVolumes.length > 0 && (
-                <section className="sd-read">
-                  <button className="sd-read-head" onClick={() => setReadOpen(!readOpen)} aria-expanded={readOpen}>
-                    <ChevronIcon open={readOpen} />
-                    <span>{readLabel(doneVolumes, volumeStats)}</span>
-                    <b>{readOpen ? "Nascondi" : "Mostra"}</b>
-                  </button>
-                  {readOpen && ordered(doneVolumes).map((v) => renderVolume(v, `r:${v.name}`))}
+              {readOpen && doneVolumes.length > 0 && (
+                <section className="sd-read" aria-label={readLabel(doneVolumes, volumeStats)}>
+                  {ordered(doneVolumes).map((v) => renderVolume(v, `r:${v.name}`))}
                 </section>
               )}
               {unreadVolumes.length > 0 ? (
@@ -656,6 +655,23 @@ export function SeriesPage() {
         </div>
       )}
     </div>
+  );
+}
+
+/** "137 di 424 letti", un collegamento facoltativo e la barra sotto */
+function ProgressText({ read, total, more }: { read: number; total: number; more?: string }) {
+  return (
+    <>
+      <span className="sd-bar-line">
+        <b>
+          {read} di {total} letti
+        </b>
+        {more && <span>{more}</span>}
+      </span>
+      <span className="sd-progress-bar" aria-hidden="true">
+        <i style={{ width: `${total ? (read / total) * 100 : 0}%` }} />
+      </span>
+    </>
   );
 }
 

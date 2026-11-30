@@ -4001,7 +4001,7 @@ button.settings-row:active {
 .sd-cta-row {
   display: flex;
   gap: 8px;
-  margin-bottom: 6px;
+  margin-bottom: 16px;
 }
 .sd-cta-dl {
   flex: none;
@@ -4523,4 +4523,63 @@ button.settings-row:active {
 }
 .sd-volume.is-open .sd-volume-head {
   border-bottom: 1px solid var(--line);
+}
+/* Riga sopra la lista (mockup "3 · Avanzamento nella riga") */
+.sd-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 64px;
+  border-bottom: 1px solid var(--line);
+}
+.sd-bar-progress {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-right: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+.sd-bar-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 13px;
+}
+.sd-bar-line b {
+  font-size: 15px;
+  font-weight: 800;
+}
+.sd-bar-line span {
+  color: var(--accent);
+  font-weight: 600;
+}
+.sd-bar .sd-progress-bar {
+  flex: none;
+  width: 100%;
+}
+.sd-square {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #1c1e22;
+  color: #c3c7cf;
+}
+.sd-square.is-on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.sd-read .sd-volume {
+  padding-left: 0;
 }
