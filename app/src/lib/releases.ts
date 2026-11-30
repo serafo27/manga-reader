@@ -3,7 +3,7 @@
 // quindi un giorno è completo solo quando le pagine sono arrivate a un giorno precedente.
 import { loadHome } from "./home";
 import { contentLangs, getMdEnabled } from "./config";
-import { fetchMdCovers, fetchMdLatest } from "./mangadex";
+import { fetchMdLatest, fetchMdMangas, type MdManga } from "./mangadex";
 import { fetchLatestPage, fetchReleases, idTime, type LatestCard, type Release } from "./mangaworld";
 import { MD_PREFIX, slugify } from "./sources";
 
@@ -99,17 +99,28 @@ export function mergeReleases(a: Release[], b: Release[]): Release[] {
 }
 
 /** Ultimi capitoli di MangaDex come uscite (copertine chieste a parte: l'elenco non le include) */
+/**
+ * Un capitolo si mostra solo se la serie non c'è in una lingua preferita prima della sua: con "italiano,
+ * poi inglese" i capitoli inglesi compaiono solo per le serie che non hanno l'italiano.
+ */
+export function preferredRelease(chapterLang: string, seriesLangs: string[] | undefined, langs: string[]): boolean {
+  const rank = langs.indexOf(chapterLang);
+  if (rank <= 0 || !seriesLangs) return rank >= 0;
+  return !langs.slice(0, rank).some((l) => seriesLangs.includes(l));
+}
+
 async function mdReleases(langs: string[], offset: number): Promise<{ items: Release[]; oldest?: number; full: boolean }> {
   const list = await fetchMdLatest(langs, offset);
-  const covers = await fetchMdCovers([...new Set(list.map((r) => r.manga.id))]).catch(() => new Map<string, string>());
-  const items: Release[] = list.map(({ chapter, manga }) => ({
+  const mangas = await fetchMdMangas([...new Set(list.map((r) => r.manga.id))]).catch(() => new Map<string, MdManga>());
+  const kept = list.filter(({ chapter, manga }) => preferredRelease(chapter.lang, mangas.get(manga.id)?.languages, langs));
+  const items: Release[] = kept.map(({ chapter, manga }) => ({
     seriesId: `${MD_PREFIX}${manga.id}`,
     slug: slugify(manga.title),
     seriesTitle: manga.title,
     chapterId: `${MD_PREFIX}${chapter.id}`,
     chapterTitle: chapter.title,
     date: chapter.date,
-    cover: covers.get(manga.id) ?? "",
+    cover: mangas.get(manga.id)?.cover ?? "",
     genres: [],
     lang: chapter.lang,
   }));

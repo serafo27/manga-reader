@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CardDater, cardsToReleases, mergeReleases, pageCoverage } from "./releases";
+import { CardDater, cardsToReleases, mergeReleases, pageCoverage, preferredRelease } from "./releases";
 import type { LatestCard, Release } from "./mangaworld";
 
 const card = (id: string, dates: (number | undefined)[]): LatestCard => ({
@@ -67,5 +67,13 @@ describe("uscite del mese", () => {
     const c = out.find((r) => r.seriesId === "c")!;
     expect([b.date, !!b.approx]).toEqual([T - 3600_000, false]);
     expect([c.date, !!c.approx]).toEqual([T, true]);
+  });
+
+  it("un capitolo inglese compare solo se la serie non ha l'italiano", () => {
+    expect(preferredRelease("it", ["it", "en"], ["it", "en"])).toBe(true);
+    expect(preferredRelease("en", ["it", "en"], ["it", "en"])).toBe(false);
+    expect(preferredRelease("en", ["en", "fr"], ["it", "en"])).toBe(true);
+    expect(preferredRelease("en", undefined, ["it", "en"])).toBe(true);
+    expect(preferredRelease("es", ["en", "es"], ["it", "en", "es"])).toBe(false);
   });
 });

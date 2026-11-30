@@ -243,14 +243,14 @@ export async function fetchMdLatest(langs: string[], offset = 0, signal?: AbortS
   });
 }
 
-/** Copertine di più serie in una richiesta (le ultime uscite non le includono) */
-export async function fetchMdCovers(ids: string[], signal?: AbortSignal): Promise<Map<string, string>> {
-  const out = new Map<string, string>();
+/** Più serie in una richiesta, con copertina e lingue (le ultime uscite non le includono) */
+export async function fetchMdMangas(ids: string[], signal?: AbortSignal): Promise<Map<string, MdManga>> {
+  const out = new Map<string, MdManga>();
   for (let i = 0; i < ids.length; i += 100) {
     const part = ids.slice(i, i + 100);
     const q = [...part.map((id) => `ids[]=${id}`), "limit=100", "includes[]=cover_art", RATINGS].join("&");
     const r = await mdJson<{ data: Entity<MangaAttrs>[] }>(`/manga?${q}`, signal);
-    for (const e of r.data) out.set(e.id, parseMdManga(e).cover);
+    for (const e of r.data) out.set(e.id, parseMdManga(e));
   }
   return out;
 }
