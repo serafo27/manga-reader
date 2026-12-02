@@ -74,7 +74,7 @@ export function Welcome({ libraryIds }: { libraryIds: Set<string> }) {
                   <li key={s.id}>
                     <div className="trending-card">
                       <span className="cover">
-                        <Link to={`/series/${s.id}/${s.slug}`} aria-label={s.title} className="welcome-cover-link">
+                        <Link to={`/series/${s.id}/${s.slug}`} state={{ title: s.title, cover: s.cover }} aria-label={s.title} className="welcome-cover-link">
                           {s.cover && <img src={imageSrc(s.cover)} alt="" loading="lazy" decoding="async" />}
                         </Link>
                         <span className="trending-rank" aria-hidden="true">
@@ -94,7 +94,7 @@ export function Welcome({ libraryIds }: { libraryIds: Set<string> }) {
                           )}
                         </button>
                       </span>
-                      <Link to={`/series/${s.id}/${s.slug}`} className="series-card-title">
+                      <Link to={`/series/${s.id}/${s.slug}`} state={{ title: s.title, cover: s.cover }} className="series-card-title">
                         {s.title}
                       </Link>
                       <span className="series-card-meta">

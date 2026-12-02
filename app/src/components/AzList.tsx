@@ -361,7 +361,7 @@ export function AzList({
       <div key={i} className="az-slot" style={{ transform: `translateY(${tops[i]}px)` }}>
         {heads[i] === 1 && it && <h2 className="az-letter">{letterOf(it.title)}</h2>}
         {it ? (
-          <Link className="az-row" to={`/series/${it.id}/${it.slug}`}>
+          <Link className="az-row" to={`/series/${it.id}/${it.slug}`} state={{ title: it.title, cover: it.cover }}>
             {it.cover ? <img className="az-cover" src={imageSrc(it.cover)} alt="" loading="lazy" decoding="async" /> : <span className="az-cover" />}
             <span className="az-body">
               <strong>{it.title}</strong>

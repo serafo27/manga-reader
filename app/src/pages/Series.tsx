@@ -1,7 +1,7 @@
 // Dettaglio della serie (mockup B · Schede, capitoli nella versione "B1 lite 1"): testata, Continua,
 // e quattro schede: Capitoli, Info, Segnalibri, Simili
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Icon } from "../components/Icon";
 import { ArcEditSheet, ArcsSheet, FiltersSheet } from "../components/ArcSheets";
@@ -127,6 +127,7 @@ const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 export function SeriesPage() {
   const { id = "", slug = "" } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   // Si ricarica quando cambia la fonte scelta
   const [reloadKey, setReloadKey] = useState(0);
   const state = useAsync((signal) => loadSeries(id, slug, signal), [id, slug, reloadKey]);
@@ -238,14 +239,17 @@ export function SeriesPage() {
   const open = openVolumes ?? new Set(currentVolume ? [`a:${currentVolume}`, `u:${currentVolume}`] : []);
 
   if (!series) {
+    const preview = location.state as SeriesPreview | null;
     return (
       <div className="page sd">
         <header className="sd-top">
           <BackButton />
         </header>
-        <p className={`notice${state.status === "error" ? " notice-error" : ""}`}>
-          {state.status === "error" ? state.error.message : "Carico la serie…"}
-        </p>
+        {state.status === "error" ? (
+          <p className="notice notice-error">{state.error.message}</p>
+        ) : (
+          <SeriesSkeleton preview={preview} />
+        )}
       </div>
     );
   }
@@ -1257,5 +1261,44 @@ function DownloadRing({ value, error }: { value: number; error: boolean }) {
         </>
       )}
     </svg>
+  );
+}
+
+/** Titolo e copertina che chi apre la serie conosce già: si mostrano subito mentre il resto carica */
+export interface SeriesPreview {
+  title?: string;
+  cover?: string;
+}
+
+// Segnaposto della pagina serie: stessa forma della pagina vera, così niente salta quando arriva
+function SeriesSkeleton({ preview }: { preview: SeriesPreview | null }) {
+  return (
+    <div className="sd-skel" role="status" aria-label="Carico la serie">
+      <section className="sd-head">
+        {preview?.cover ? <img className="sd-cover" src={imageSrc(preview.cover)} alt="" /> : <div className="sd-cover sk" />}
+        <div className="sd-info">
+          {preview?.title ? <h1 className="sd-title">{preview.title}</h1> : <span className="sk sk-line" style={{ width: "70%", height: 22 }} />}
+          <span className="sk sk-line" style={{ width: "55%" }} />
+          <span className="sk sk-line" style={{ width: "45%" }} />
+          <span className="sk sk-line" style={{ width: "62%" }} />
+          <span className="sk sk-line sd-skel-bar" style={{ width: "100%", height: 4 }} />
+        </div>
+      </section>
+      <div className="sd-cta-row">
+        <span className="sk sd-skel-cta" />
+        <span className="sk sd-skel-dl" />
+      </div>
+      <div className="sd-skel-tabs">
+        {[64, 36, 78, 44].map((w, i) => (
+          <span key={i} className="sk sk-line" style={{ width: w }} />
+        ))}
+      </div>
+      {[0, 1, 2, 3, 4, 5].map((i) => (
+        <div key={i} className="sd-skel-vol">
+          <span className="sk sk-line" style={{ width: `${38 + ((i * 17) % 30)}%`, height: 16 }} />
+          <span className="sk sd-skel-dot" />
+        </div>
+      ))}
+    </div>
   );
 }

@@ -165,7 +165,7 @@ export function GenrePage() {
 
       <div className="grid">
         {items.map((s) => (
-          <Link key={s.id} className="series-card" to={`/series/${s.id}/${s.slug}`}>
+          <Link key={s.id} className="series-card" to={`/series/${s.id}/${s.slug}`} state={{ title: s.title, cover: s.cover }}>
             <div className="cover">
               {s.cover && <img src={imageSrc(s.cover)} alt="" loading="lazy" decoding="async" />}
               {s.rating && (

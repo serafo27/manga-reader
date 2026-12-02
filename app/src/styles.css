@@ -5117,3 +5117,61 @@ button.settings-row:active {
 .sd-info {
   flex: 1;
 }
+
+/* ---------- Pagina serie: segnaposto durante il caricamento ---------- */
+.sk {
+  display: block;
+  border-radius: 6px;
+  background: #24272c;
+  animation: az-pulse 1.2s ease-in-out infinite;
+}
+.sk-line {
+  height: 12px;
+  max-width: 100%;
+}
+.sd-skel .sd-info {
+  gap: 9px;
+  padding-top: 4px;
+}
+.sd-skel .sd-skel-bar {
+  margin-top: auto;
+}
+.sd-skel-cta {
+  flex: 1;
+  height: 46px;
+  border-radius: 12px;
+}
+.sd-skel-dl {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+}
+.sd-skel-tabs {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  height: 44px;
+  margin: 0 calc(-1 * var(--pad)) 4px;
+  padding: 0 var(--pad);
+  border-bottom: 1px solid var(--line);
+}
+.sd-skel-vol {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 56px;
+  padding-left: 34px;
+  border-bottom: 1px solid var(--line);
+}
+.sd-skel-dot {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+}
+.sd-skel img.sd-cover,
+.sd-skel .sd-title {
+  animation: none;
+}

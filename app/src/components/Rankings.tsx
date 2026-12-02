@@ -39,7 +39,7 @@ export function Rankings() {
           </h2>
           <div className="hot-rail" onScroll={onHotScroll}>
             {hot.map((h) => (
-              <Link key={`${h.id}-${h.rank}`} className="hot-card" to={`/series/${h.id}/${h.slug}`}>
+              <Link key={`${h.id}-${h.rank}`} className="hot-card" to={`/series/${h.id}/${h.slug}`} state={{ title: h.title, cover: h.cover }}>
                 {h.cover ? <img className="hot-cover" src={imageSrc(h.cover)} alt="" loading="lazy" decoding="async" /> : <span className="hot-cover" />}
                 <span className="hot-body">
                   <span className="hot-rank">#{h.rank} di tendenza</span>
@@ -75,7 +75,7 @@ export function Rankings() {
         <ol className="rank-list">
           {top.map((s) => (
             <li key={s.id}>
-              <Link className="rank-row" to={`/series/${s.id}/${s.slug}`}>
+              <Link className="rank-row" to={`/series/${s.id}/${s.slug}`} state={{ title: s.title, cover: s.cover }}>
                 <span className={`rank-num${s.rank === 1 ? " is-first" : ""}`}>{s.rank}</span>
                 {s.cover ? <img className="rank-cover" src={imageSrc(s.cover)} alt="" loading="lazy" decoding="async" /> : <span className="rank-cover" />}
                 <span className="rank-body">

@@ -49,7 +49,7 @@ export function CoverTags({ langs, sources }: { langs?: string[]; sources?: Sour
 export function SeriesCard({ id, slug, title, cover, meta, progress, row = false, badge, langs, sources, press }: Props) {
   if (row) {
     return (
-      <Link className="series-row" to={`/series/${id}/${slug}`} {...press}>
+      <Link className="series-row" to={`/series/${id}/${slug}`} state={{ title, cover }} {...press}>
         <div className="cover">
           {cover && <img src={imageSrc(cover)} alt="" loading="lazy" decoding="async" />}
           {badge && <span className="cover-badge">{badge}</span>}
@@ -70,7 +70,7 @@ export function SeriesCard({ id, slug, title, cover, meta, progress, row = false
     );
   }
   return (
-    <Link className="series-card" to={`/series/${id}/${slug}`} {...press}>
+    <Link className="series-card" to={`/series/${id}/${slug}`} state={{ title, cover }} {...press}>
       <div className="cover">
         {cover && <img src={imageSrc(cover)} alt="" loading="lazy" decoding="async" />}
         {badge && <span className="cover-badge">{badge}</span>}

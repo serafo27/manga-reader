@@ -278,6 +278,16 @@ describe("homepage", () => {
     ]);
   });
 
+  it("tiene un solo capitolo di tendenza per serie, numerati di nuovo", () => {
+    const slide = HOME_PARTS.slice(HOME_PARTS.indexOf("<article class=\"slide\""), HOME_PARTS.indexOf("</article>") + 10);
+    const other = slide.replaceAll("1708/one-piece", "2003/one-punch-man").replace(">One Piece<", ">One Punch Man<");
+    const hot = parseHotChapters(doc(slide + slide + other));
+    expect(hot.map((h) => [h.id, h.rank])).toEqual([
+      ["1708", 1],
+      ["2003", 2],
+    ]);
+  });
+
   it("legge le schede delle raccolte", () => {
     expect(parseCollectionCards(d)).toEqual([
       {

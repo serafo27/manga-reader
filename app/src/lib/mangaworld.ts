@@ -314,13 +314,15 @@ export interface HotChapter {
   rating?: string;
 }
 
+/** I capitoli di tendenza, uno per serie, numerati di nuovo dall'1 */
 export function parseHotChapters(doc: Document): HotChapter[] {
   const out: HotChapter[] = [];
   doc.querySelectorAll("article.slide").forEach((slide) => {
     const link = slide.querySelector<HTMLAnchorElement>(".slide-title a");
     const ids = parseSeriesLink(link?.getAttribute("href") ?? "");
-    if (!link || !ids) return;
-    const rank = Number(/\d+/.exec(clean(slide.querySelector(".rank-pill")?.textContent))?.[0]) || out.length + 1;
+    // Il sito mette spesso più capitoli della stessa serie: ne resta uno per serie, il più in alto
+    if (!link || !ids || out.some((h) => h.id === ids.id)) return;
+    const rank = out.length + 1;
     out.push({
       ...ids,
       title: clean(link.textContent),

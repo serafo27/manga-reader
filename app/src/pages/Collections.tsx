@@ -93,7 +93,7 @@ export function CollectionPage() {
           {c.intro && <p className="coll-intro">{c.intro}</p>}
           <div className="grid coll-items">
             {c.items.map((s, i) => (
-              <Link key={s.id} className="series-card" to={`/series/${s.id}/${s.slug}`}>
+              <Link key={s.id} className="series-card" to={`/series/${s.id}/${s.slug}`} state={{ title: s.title, cover: s.cover }}>
                 <div className="cover">
                   {s.cover && <img src={imageSrc(s.cover)} alt="" loading="lazy" decoding="async" />}
                   <span className="coll-num">{i + 1}</span>

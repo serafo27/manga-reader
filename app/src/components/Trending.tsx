@@ -45,7 +45,7 @@ export function TrendingSection() {
         <ol className="trending-list" key={period}>
           {items.map((s) => (
             <li key={s.id}>
-              <Link className="trending-card" to={`/series/${s.id}/${s.slug}`}>
+              <Link className="trending-card" to={`/series/${s.id}/${s.slug}`} state={{ title: s.title, cover: s.cover }}>
                 <span className="cover">
                   {s.cover && <img src={imageSrc(s.cover)} alt="" loading="lazy" decoding="async" />}
                   <span className="trending-rank" aria-label={`Posizione ${s.rank}`}>
