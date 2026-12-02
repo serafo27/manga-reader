@@ -4319,6 +4319,15 @@ button.settings-row:active {
   color: var(--accent);
   opacity: 1;
 }
+.sd-dl-ring {
+  color: var(--accent);
+}
+.sd-dl-ring circle + circle {
+  transition: stroke-dasharray 0.3s ease;
+}
+.sd-dl-ring.is-error {
+  color: var(--danger);
+}
 .sd-pick {
   width: 36px;
   margin-left: -8px;

@@ -1215,9 +1215,7 @@ function ChapterRow(p: {
       </button>
       {selecting ? null : job ? (
         <button className="sd-dl" onClick={() => cancel(c.id)} aria-label={`Download di ${c.title}: ${job.done} di ${job.total || "?"} pagine`}>
-          <span className="dl-progress">
-            {job.status === "error" ? "!" : job.total ? `${Math.round((job.done / job.total) * 100)}%` : "…"}
-          </span>
+          <DownloadRing error={job.status === "error"} value={job.total ? job.done / job.total : 0} />
         </button>
       ) : (
         <button
@@ -1230,5 +1228,34 @@ function ChapterRow(p: {
         </button>
       )}
     </li>
+  );
+}
+
+// Anello di avanzamento del download di un capitolo: si tocca per annullare
+function DownloadRing({ value, error }: { value: number; error: boolean }) {
+  const r = 9;
+  const len = 2 * Math.PI * r;
+  return (
+    <svg className={`sd-dl-ring${error ? " is-error" : ""}`} width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r={r} fill="none" stroke="currentColor" strokeOpacity="0.25" strokeWidth="2.2" />
+      {error ? (
+        <path d="M12 7.5v5.5M12 16.2h.01" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+      ) : (
+        <>
+          <circle
+            cx="12"
+            cy="12"
+            r={r}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeDasharray={`${Math.max(value, 0.04) * len} ${len}`}
+            transform="rotate(-90 12 12)"
+          />
+          <rect x="9.5" y="9.5" width="5" height="5" rx="1" fill="currentColor" />
+        </>
+      )}
+    </svg>
   );
 }
