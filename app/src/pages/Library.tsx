@@ -1,3 +1,4 @@
+import { SyncBadge } from "../components/SyncBadge";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Icon } from "../components/Icon";
@@ -188,6 +189,7 @@ export function Library() {
       <header className="topbar">
         <img className="brand-logo" src={`${import.meta.env.BASE_URL}icon.svg`} alt="" width={28} height={28} />
         <span className="brand">Tankōbon</span>
+        <SyncBadge />
         <Link className="icon-btn" to="/settings" aria-label="Impostazioni">
           <Icon name="settings" size={20} />
         </Link>
