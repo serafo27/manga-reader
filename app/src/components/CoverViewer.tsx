@@ -33,6 +33,23 @@ export function CoverViewer({ src, alt, onClose }: { src: string; alt: string; o
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // Indietro (tasto o gesto del telefono) chiude solo la copertina: aprendola si aggiunge un passo
+  // alla cronologia, sullo stesso indirizzo, che si toglie quando la si chiude in altro modo
+  useEffect(() => {
+    let popped = false;
+    history.pushState({ ...(history.state ?? {}), cover: true }, "");
+    const onPop = () => {
+      if ((history.state as { cover?: boolean } | null)?.cover) return;
+      popped = true;
+      close.current();
+    };
+    window.addEventListener("popstate", onPop);
+    return () => {
+      window.removeEventListener("popstate", onPop);
+      if (!popped && (history.state as { cover?: boolean } | null)?.cover) history.back();
+    };
+  }, []);
+
   /** Tiene l'immagine dentro lo schermo: a scala 1 resta centrata */
   function clamp(v: View): View {
     const img = imgRef.current;
