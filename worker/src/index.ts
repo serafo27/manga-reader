@@ -9,7 +9,9 @@
 // - gli amici invitati, ognuno col suo token, se il database D1 (binding DB) è configurato.
 //   Del token di un amico si salva solo l'hash; ogni amico ha un limite di richieste al giorno.
 
-export interface Env {
+import { matchShare, share, type ShareEnv } from "./share";
+
+export interface Env extends ShareEnv {
   /** Token dell'amministratore (wrangler secret put TOKEN, o .dev.vars in locale) */
   TOKEN: string;
   /** Origini dell'app separate da virgola, es. "https://utente.github.io,http://localhost:5173" */
@@ -291,9 +293,17 @@ async function admin(request: Request, url: URL, env: Env, cors: Record<string, 
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const cors = corsHeaders(request.headers.get("Origin") ?? "", env);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+
+    // Anteprime dei link condivisi: aperte a tutti, le app di chat non hanno il token (vedi share.ts)
+    if (request.method === "GET") {
+      const path = new URL(request.url).pathname;
+      if (path === "/s") return text(200, "ok", cors);
+      const target = matchShare(path);
+      if (target) return share(request, env, ctx, target);
+    }
 
     const caller = await identify(request, env);
     if (!caller) return text(401, "Token mancante o errato", cors);

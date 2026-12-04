@@ -6,6 +6,9 @@ compatibility_date = "2025-10-01"
 # Origini dell'app che possono chiamare il proxy. Aggiungi qui l'indirizzo di GitHub Pages.
 ALLOWED_ORIGINS = "http://localhost:5173,http://localhost:4173,https://serafo27.github.io"
 
+# Indirizzo dell'app: chi apre un link condiviso (/s/...) viene portato qui
+APP_URL = "https://serafo27.github.io/manga-reader/"
+
 # Il TOKEN non va qui: in produzione `npx wrangler secret put TOKEN`, in locale nel file .dev.vars
 
 # Amici invitati: database D1 con gli accessi degli amici (solo l'hash dei token).

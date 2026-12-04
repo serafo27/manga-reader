@@ -26,7 +26,7 @@ import {
 import { takeRemoteProgress, type RemoteProgress } from "../lib/sync";
 import { getChapterListMode, getSeriesSource, languageName, saveSeriesSource } from "../lib/config";
 import { cancel, enqueue } from "../lib/downloads";
-import { shareSeries } from "../lib/share";
+import { previewBase, shareSeries } from "../lib/share";
 import { useAsync, useDb, useQueue } from "../lib/hooks";
 import { ALL_GENRES, allChapters, searchArchive, type Chapter, type Series, type SeriesSummary, type Volume } from "../lib/mangaworld";
 import { fetchSeries, isMdId, unlinkMd } from "../lib/sources";
@@ -169,6 +169,10 @@ export function SeriesPage() {
   // Punto di lettura arrivato da un altro dispositivo: si avvisa, con la possibilità di tornare a quello di qui
   const [remote, setRemote] = useState<RemoteProgress>();
   const [authorsOpen, setAuthorsOpen] = useState(false);
+  // Si chiede subito al proxy se fa le anteprime, così il tocco su Condividi non aspetta la rete
+  useEffect(() => {
+    void previewBase();
+  }, []);
   useEffect(() => {
     const r = takeRemoteProgress(id);
     if (r) setRemote(r);
