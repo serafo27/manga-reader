@@ -5378,3 +5378,39 @@ button.sd-author {
     opacity: 0;
   }
 }
+
+/* ---------- Testata e saghe come nel mockup "Percentuale sulle barre" (A) ---------- */
+.sd-cover-btn {
+  align-self: flex-start;
+}
+.sd-head .sd-info {
+  line-height: normal;
+}
+.sd-head .sd-info .sd-title {
+  line-height: 1.15;
+}
+.sd-volume-text,
+.sd-pct {
+  line-height: normal;
+}
+.sd-volume.has-sub .sd-volume-head,
+.sd-volume.has-sub .sd-volume-toggle {
+  height: auto;
+  min-height: 58px;
+}
+.sd-volume.has-sub .sd-volume-toggle {
+  padding: 8px 0;
+}
+.sd-volume-toggle > svg {
+  margin: 0 6px 0 -2px;
+}
+.sd-volume-meta,
+.sd-volume-sub {
+  font-size: 12px;
+}
+.sd-volume .sd-bar-row {
+  margin-top: 2px;
+}
+.sd-volume-head {
+  gap: 6px;
+}
