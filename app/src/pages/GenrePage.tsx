@@ -6,9 +6,9 @@ import { Icon } from "../components/Icon";
 import { OptionsSheet } from "../components/OptionsSheet";
 import { librarySeries } from "../lib/db";
 import { CoverTags } from "../components/SeriesCard";
-import { getMdEnabled } from "../lib/config";
+import { getMdEnabled, contentLangs } from "../lib/config";
 import { useContentLangs, useDb } from "../lib/hooks";
-import { fetchMdRatings, imageSrc, listMdGenre, MD_GENRES, type MdManga } from "../lib/mangadex";
+import { fetchMdRatings, imageSrc, keepReadableMd, listMdGenre, MD_GENRES, type MdManga } from "../lib/mangadex";
 import { genreLabel, searchArchive } from "../lib/mangaworld";
 import { oneOf, readSession, writeSession } from "../lib/session";
 import { interleaveResults, type UnifiedResult } from "../lib/sources";
@@ -49,8 +49,9 @@ const mdCache = new Map<string, Promise<MdPage>>();
 const loadMd = (genre: string, type: string, sort: string, langs: string[], page: number) =>
   cached(mdCache, `${genre}|${type}|${sort}|${langs.join(",")}|${page}`, async () => {
     const r = await listMdGenre(MD_GENRES[genre], { type, sort, langs, offset: (page - 1) * MD_PER_PAGE, limit: MD_PER_PAGE });
-    const ratings = await fetchMdRatings(r.items.map((m) => m.id)).catch(() => new Map<string, number>());
-    return { ...r, ratings };
+    const items = await keepReadableMd(r.items, contentLangs());
+    const ratings = await fetchMdRatings(items.map((m) => m.id)).catch(() => new Map<string, number>());
+    return { ...r, items, ratings };
   });
 
 /** Una pagina di tutte e due le fonti; MangaDex che non risponde non ferma MangaWorld */

@@ -183,6 +183,47 @@ export async function searchMd(title: string, langs: string[], signal?: AbortSig
   return r.data.map(parseMdManga);
 }
 
+// MangaDex a volte dice che una serie ha capitoli in una lingua anche dopo che sono stati tolti:
+// prima di mostrarla in un elenco si controlla che ne abbia davvero almeno uno leggibile
+const EMPTY_KEY = "tankobon.mdEmpty";
+const EMPTY_TTL = 3 * 24 * 3600 * 1000;
+const readable = new Map<string, boolean>();
+
+function emptyMarks(): Record<string, number> {
+  try {
+    return JSON.parse(localStorage.getItem(EMPTY_KEY) ?? "{}") as Record<string, number>;
+  } catch {
+    return {};
+  }
+}
+
+async function hasReadableChapters(id: string, langs: string[], signal?: AbortSignal): Promise<boolean> {
+  const key = `${id}|${langs.join(",")}`;
+  const known = readable.get(key);
+  if (known !== undefined) return known;
+  const marks = emptyMarks();
+  if (marks[key] && Date.now() - marks[key] < EMPTY_TTL) return false;
+  const q = [`manga=${id}`, "limit=1", langParams("translatedLanguage", langs), "includeExternalUrl=0", "includeEmptyPages=0", RATINGS].join("&");
+  const r = await mdJson<{ total: number }>(`/chapter?${q}`, signal);
+  const ok = r.total > 0;
+  readable.set(key, ok);
+  if (!ok) {
+    marks[key] = Date.now();
+    try {
+      localStorage.setItem(EMPTY_KEY, JSON.stringify(marks));
+    } catch {
+      /* memoria piena: si ricontrolla la prossima volta */
+    }
+  }
+  return ok;
+}
+
+/** Solo le serie con almeno un capitolo leggibile nelle lingue chieste; se il controllo fallisce la serie resta */
+export async function keepReadableMd(items: MdManga[], langs: string[], signal?: AbortSignal): Promise<MdManga[]> {
+  const keep = await Promise.all(items.map((m) => hasReadableChapters(m.id, langs, signal).catch(() => true)));
+  return items.filter((_, i) => keep[i]);
+}
+
 export async function fetchMdManga(id: string, signal?: AbortSignal): Promise<MdManga> {
   const r = await mdJson<{ data: Entity<MangaAttrs> }>(`/manga/${id}?includes[]=cover_art&includes[]=author`, signal);
   return parseMdManga(r.data);

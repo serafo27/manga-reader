@@ -601,7 +601,8 @@ export function parseSeries(doc: Document, id: string, slug: string): Series {
     title,
     type: facts.get("tipo"),
     status: facts.get("stato"),
-    author: facts.get("autore"),
+    // "Autore" con uno solo, "Autori" con più nomi; in mancanza l'artista
+    author: facts.get("autore") ?? facts.get("autori") ?? facts.get("artista") ?? facts.get("artisti"),
     year: facts.get("anno di uscita"),
     rating: clean(doc.querySelector(".rating-score strong")?.textContent) || undefined,
     cover: absolute(doc.querySelector(".manga-cover img")?.getAttribute("src")),

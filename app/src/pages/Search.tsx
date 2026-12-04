@@ -3,8 +3,8 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { Icon } from "../components/Icon";
 import { SeriesCard } from "../components/SeriesCard";
 import { LanguagePicker } from "../components/LanguagePicker";
-import { searchMd } from "../lib/mangadex";
-import { getMdEnabled, getMdStrictLangs } from "../lib/config";
+import { keepReadableMd, searchMd } from "../lib/mangadex";
+import { getMdEnabled, getMdStrictLangs, contentLangs } from "../lib/config";
 import { mergeResults } from "../lib/sources";
 import { OptionsSheet } from "../components/OptionsSheet";
 import { TrendingSection } from "../components/Trending";
@@ -185,7 +185,9 @@ export function SearchPage() {
   const mdResults = useAsync(
     (signal) =>
       q && page === 1 && activeFilters.length === 0 && getMdEnabled()
-        ? searchMd(q, getMdStrictLangs() ? langs : [], signal).catch(() => [])
+        ? searchMd(q, getMdStrictLangs() ? langs : [], signal)
+            .then((items) => keepReadableMd(items, contentLangs(), signal))
+            .catch(() => [])
         : Promise.resolve([]),
     [q, page, filtersKey, langs.join(",")],
   );
@@ -200,7 +202,9 @@ export function SearchPage() {
   const mdByTitle = useAsync(
     (signal) =>
       unmatched.length
-        ? Promise.all(unmatched.map((t) => searchMd(t, getMdStrictLangs() ? langs : [], signal, 5).catch(() => []))).then((a) => a.flat())
+        ? Promise.all(unmatched.map((t) => searchMd(t, getMdStrictLangs() ? langs : [], signal, 5).catch(() => [])))
+            .then((a) => keepReadableMd(a.flat(), contentLangs(), signal))
+            .catch(() => [])
         : Promise.resolve([]),
     [unmatched.join("|"), langs.join(",")],
   );

@@ -116,6 +116,14 @@ describe("parseSeries", () => {
   it("rifiuta una pagina che non è una serie", () => {
     expect(() => parseSeries(doc("<p>404</p>"), "1", "x")).toThrow();
   });
+
+  it("legge gli autori anche quando sono più di uno", () => {
+    const many = SERIES.replace(
+      '<dt>Autore:</dt><dd><a href="#">HARA Yasuhisa</a></dd>',
+      '<dt>Autori:</dt><dd><a href="#">ISAYAMA Hajime</a>, <a href="#">SUZUKAZE Ryo</a></dd></div><div><dt>Artista:</dt><dd><a href="#">SHIKI Satoshi</a></dd>',
+    );
+    expect(parseSeries(doc(many), "3797", "x").author).toBe("ISAYAMA Hajime, SUZUKAZE Ryo");
+  });
 });
 
 describe("parseChapterPages", () => {

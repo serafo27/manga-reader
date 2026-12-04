@@ -3951,6 +3951,10 @@ button.settings-row:active {
   color: var(--accent);
   text-decoration: none;
 }
+.sd-author a {
+  color: inherit;
+  text-decoration: none;
+}
 .sd-meta {
   font-size: 13px;
   color: var(--dim);

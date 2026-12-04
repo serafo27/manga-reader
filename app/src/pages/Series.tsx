@@ -1,6 +1,6 @@
 // Dettaglio della serie (mockup B · Schede, capitoli nella versione "B1 lite 1"): testata, Continua,
 // e quattro schede: Capitoli, Info, Segnalibri, Simili
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Icon } from "../components/Icon";
@@ -442,9 +442,15 @@ export function SeriesPage() {
         <div className="sd-info">
           <h1 className="sd-title">{series.title}</h1>
           {series.author && (
-            <Link className="sd-author" to={`/search?author=${encodeURIComponent(series.author)}`}>
-              di {series.author}
-            </Link>
+            <span className="sd-author">
+              di{" "}
+              {series.author.split(/\s*,\s*/).map((name, i) => (
+                <Fragment key={name}>
+                  {i > 0 && ", "}
+                  <Link to={`/search?author=${encodeURIComponent(name)}`}>{name}</Link>
+                </Fragment>
+              ))}
+            </span>
           )}
           <span className="sd-meta">{[series.type, series.status, series.year].filter(Boolean).join(" · ")}</span>
           <span className="sd-meta sd-rating">
@@ -551,6 +557,8 @@ export function SeriesPage() {
             <>
               {unreadVolumes.length > 0 ? (
                 ordered(unreadVolumes).map((v) => renderVolume(v, `u:${v.name}`))
+              ) : chapters.length === 0 ? (
+                <p className="notice">Nessun capitolo disponibile nelle lingue scelte.</p>
               ) : (
                 <p className="notice">Hai letto tutti i capitoli disponibili.</p>
               )}
