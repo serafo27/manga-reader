@@ -3951,9 +3951,48 @@ button.settings-row:active {
   color: var(--accent);
   text-decoration: none;
 }
-.sd-author a {
-  color: inherit;
+button.sd-author {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  line-height: inherit;
+  text-align: left;
+}
+.sd-author-more {
+  display: inline-block;
+  margin-left: 2px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: #1e2a3a;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 18px;
+}
+.authors-list {
+  list-style: none;
+  margin: 10px 0 4px;
+  padding: 0;
+}
+.authors-list a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  border-bottom: 1px solid var(--line);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
   text-decoration: none;
+}
+.authors-list li:last-child a {
+  border-bottom: 0;
+}
+.authors-list a span {
+  flex: 1;
+}
+.authors-list a svg {
+  color: var(--dim);
 }
 .sd-meta {
   font-size: 13px;

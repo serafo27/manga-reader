@@ -1,6 +1,6 @@
 // Dettaglio della serie (mockup B · Schede, capitoli nella versione "B1 lite 1"): testata, Continua,
 // e quattro schede: Capitoli, Info, Segnalibri, Simili
-import { Fragment, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Icon } from "../components/Icon";
@@ -31,6 +31,7 @@ import { useAsync, useDb, useQueue } from "../lib/hooks";
 import { ALL_GENRES, allChapters, searchArchive, type Chapter, type Series, type SeriesSummary, type Volume } from "../lib/mangaworld";
 import { fetchSeries, isMdId, unlinkMd } from "../lib/sources";
 import { SourceSheet } from "../components/SourceSheet";
+import { Sheet } from "../components/Sheet";
 import { imageSrc } from "../lib/mangadex";
 
 /** Scarica la serie dal sito e la salva; senza rete usa la copia locale */
@@ -167,6 +168,7 @@ export function SeriesPage() {
   const [undo, setUndo] = useState<{ message: string; run: () => void } | null>(null);
   // Punto di lettura arrivato da un altro dispositivo: si avvisa, con la possibilità di tornare a quello di qui
   const [remote, setRemote] = useState<RemoteProgress>();
+  const [authorsOpen, setAuthorsOpen] = useState(false);
   useEffect(() => {
     const r = takeRemoteProgress(id);
     if (r) setRemote(r);
@@ -253,6 +255,8 @@ export function SeriesPage() {
       </div>
     );
   }
+
+  const authors = series.author ? series.author.split(/\s*,\s*/).filter(Boolean) : [];
 
   // Un progresso senza pagine viene solo dall'aver segnato capitoli come letti: non è un punto di lettura
   const resume = progress && progress.pageCount > 0 ? chapters.find((c) => c.id === progress.chapterId) : undefined;
@@ -441,16 +445,15 @@ export function SeriesPage() {
         {series.cover ? <img className="sd-cover" src={imageSrc(series.cover)} alt="" /> : <div className="sd-cover" />}
         <div className="sd-info">
           <h1 className="sd-title">{series.title}</h1>
-          {series.author && (
-            <span className="sd-author">
-              di{" "}
-              {series.author.split(/\s*,\s*/).map((name, i) => (
-                <Fragment key={name}>
-                  {i > 0 && ", "}
-                  <Link to={`/search?author=${encodeURIComponent(name)}`}>{name}</Link>
-                </Fragment>
-              ))}
-            </span>
+          {authors.length === 1 && (
+            <Link className="sd-author" to={`/search?author=${encodeURIComponent(authors[0])}`}>
+              di {authors[0]}
+            </Link>
+          )}
+          {authors.length > 1 && (
+            <button className="sd-author" onClick={() => setAuthorsOpen(true)} aria-label={`Autori: ${authors.join(", ")}`}>
+              di {authors[0]} <span className="sd-author-more">+{authors.length - 1}</span>
+            </button>
           )}
           <span className="sd-meta">{[series.type, series.status, series.year].filter(Boolean).join(" · ")}</span>
           <span className="sd-meta sd-rating">
@@ -679,6 +682,21 @@ export function SeriesPage() {
         />
       )}
 
+      {authorsOpen && (
+        <Sheet label="Autori" onClose={() => setAuthorsOpen(false)} className="authors-sheet">
+          <h2 className="arc-title">Autori</h2>
+          <ul className="authors-list">
+            {authors.map((name) => (
+              <li key={name}>
+                <Link to={`/search?author=${encodeURIComponent(name)}`} onClick={() => setAuthorsOpen(false)}>
+                  <span>{name}</span>
+                  <Icon name="chevron" size={16} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Sheet>
+      )}
       {confirmDownload && nextToDownload.length > 0 && (
         <ConfirmDialog
           title={nextToDownload.length === 1 ? "Scaricare il prossimo capitolo?" : `Scaricare i prossimi ${nextToDownload.length} capitoli?`}
