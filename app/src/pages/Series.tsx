@@ -32,6 +32,7 @@ import { ALL_GENRES, allChapters, searchArchive, type Chapter, type Series, type
 import { fetchSeries, isMdId, unlinkMd } from "../lib/sources";
 import { SourceSheet } from "../components/SourceSheet";
 import { Sheet } from "../components/Sheet";
+import { CoverViewer } from "../components/CoverViewer";
 import { imageSrc } from "../lib/mangadex";
 
 /** Scarica la serie dal sito e la salva; senza rete usa la copia locale */
@@ -169,6 +170,7 @@ export function SeriesPage() {
   // Punto di lettura arrivato da un altro dispositivo: si avvisa, con la possibilità di tornare a quello di qui
   const [remote, setRemote] = useState<RemoteProgress>();
   const [authorsOpen, setAuthorsOpen] = useState(false);
+  const [coverOpen, setCoverOpen] = useState(false);
   // Si chiede subito al proxy se fa le anteprime, così il tocco su Condividi non aspetta la rete
   useEffect(() => {
     void previewBase();
@@ -446,7 +448,13 @@ export function SeriesPage() {
       </header>
 
       <section className="sd-head" ref={headRef}>
-        {series.cover ? <img className="sd-cover" src={imageSrc(series.cover)} alt="" /> : <div className="sd-cover" />}
+        {series.cover ? (
+          <button className="sd-cover-btn" onClick={() => setCoverOpen(true)} aria-label="Apri la copertina a tutto schermo">
+            <img className="sd-cover" src={imageSrc(series.cover)} alt="" />
+          </button>
+        ) : (
+          <div className="sd-cover" />
+        )}
         <div className="sd-info">
           <h1 className="sd-title">{series.title}</h1>
           {authors.length === 1 && (
@@ -686,6 +694,7 @@ export function SeriesPage() {
         />
       )}
 
+      {coverOpen && series.cover && <CoverViewer src={imageSrc(series.cover)} alt={series.title} onClose={() => setCoverOpen(false)} />}
       {authorsOpen && (
         <Sheet label="Autori" onClose={() => setAuthorsOpen(false)} className="authors-sheet">
           <h2 className="arc-title">Autori</h2>
@@ -769,6 +778,13 @@ export function SeriesPage() {
 }
 
 /** "137 di 424 letti", un collegamento facoltativo e la barra sotto */
+/** Percentuale intera: 100% solo a lettura finita, almeno 1% appena iniziata */
+function percent(read: number, total: number): string {
+  if (!total) return "0%";
+  if (read >= total) return "100%";
+  return `${Math.min(99, Math.max(read > 0 ? 1 : 0, Math.round((read / total) * 100)))}%`;
+}
+
 function ProgressText({ read, total, more }: { read: number; total: number; more?: string }) {
   return (
     <>
@@ -778,8 +794,11 @@ function ProgressText({ read, total, more }: { read: number; total: number; more
         </b>
         {more && <span>{more}</span>}
       </span>
-      <span className="sd-progress-bar" aria-hidden="true">
-        <i style={{ width: `${total ? (read / total) * 100 : 0}%` }} />
+      <span className="sd-bar-row">
+        <span className="sd-progress-bar" aria-hidden="true">
+          <i style={{ width: `${total ? (read / total) * 100 : 0}%` }} />
+        </span>
+        <span className="sd-pct">{percent(read, total)}</span>
       </span>
     </>
   );
@@ -1135,8 +1154,11 @@ function VolumeBlock(p: VolumeProps) {
               </span>
             </span>
             {p.sub && <span className="sd-volume-sub">{p.sub}</span>}
-            <span className="sd-volume-bar" aria-hidden="true">
-              <i style={{ width: `${stats.total ? (stats.read / stats.total) * 100 : 0}%` }} />
+            <span className="sd-bar-row">
+              <span className="sd-volume-bar" aria-hidden="true">
+                <i style={{ width: `${stats.total ? (stats.read / stats.total) * 100 : 0}%` }} />
+              </span>
+              <span className="sd-pct">{percent(stats.read, stats.total)}</span>
             </span>
           </span>
         </button>

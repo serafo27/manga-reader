@@ -5154,8 +5154,31 @@ button.sd-author {
   font-weight: 700;
 }
 .sd-head-progress .sd-progress-bar {
+  flex: 1;
+}
+/* Barra con la percentuale a destra (testo grigio, discreto) */
+.sd-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sd-bar-row .sd-volume-bar {
+  flex: 1;
+}
+.sd-volume .sd-bar-row {
+  gap: 8px;
+}
+.sd-pct {
   flex: none;
-  width: 100%;
+  min-width: 30px;
+  text-align: right;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+.sd-volume .sd-pct {
+  font-size: 11.5px;
 }
 .sd-info {
   flex: 1;
@@ -5302,5 +5325,56 @@ button.sd-author {
   .sync-badge-spin,
   .sync-badge-check {
     animation: none;
+  }
+}
+
+/* ---------- Copertina a tutto schermo ---------- */
+.sd-cover-btn {
+  flex: none;
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  cursor: zoom-in;
+}
+.sd-cover-btn .sd-cover {
+  display: block;
+}
+.cover-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: rgba(8, 9, 11, 0.94);
+  touch-action: none;
+  animation: cover-in 0.18s ease-out;
+}
+.cover-viewer img {
+  max-width: none;
+  object-fit: contain;
+  border-radius: 6px;
+  user-select: none;
+  -webkit-user-drag: none;
+  will-change: transform;
+}
+.cover-viewer-close {
+  position: absolute;
+  top: calc(var(--safe-t) + 10px);
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 22px;
+  background: rgba(38, 41, 46, 0.85);
+  color: var(--text);
+}
+@keyframes cover-in {
+  from {
+    opacity: 0;
   }
 }
