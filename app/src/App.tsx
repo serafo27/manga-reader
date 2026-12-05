@@ -14,6 +14,7 @@ import { Reader } from "./pages/Reader";
 import { SearchPage } from "./pages/Search";
 import { SeriesPage } from "./pages/Series";
 import { Settings } from "./pages/Settings";
+import { AppearanceSettings } from "./pages/AppearanceSettings";
 import { SyncSettings } from "./pages/SyncSettings";
 import { startSync } from "./lib/sync";
 import { useEffect, useLayoutEffect } from "react";
@@ -92,6 +93,7 @@ export function App() {
           <Route path="settings/friends" element={<Friends />} />
           <Route path="settings/languages" element={<LanguagesSettings />} />
           <Route path="settings/sync" element={<SyncSettings />} />
+          <Route path="settings/aspetto" element={<AppearanceSettings />} />
           <Route path="series/:id/:slug" element={<SeriesPage />} />
         </Route>
         <Route

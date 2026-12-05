@@ -1,0 +1,809 @@
+/* Temi Chiaro ed E-reader (Impostazioni › Aspetto, lib/theme.ts).
+   Il tema scuro è quello di styles.css: qui si cambiano solo variabili e i colori scritti a mano.
+   L'e-reader segue il mockup "Modalità e-reader": carta avorio, inchiostro, Literata e IBM Plex Sans. */
+
+/* ---------- Variabili ---------- */
+
+:root[data-theme="light"] {
+  --bg: #ffffff;
+  --surface: #f2f3f5;
+  --surface-2: #e7e9ed;
+  --line: #e0e2e7;
+  --text: #15171a;
+  --dim: #5c626d;
+  --faint: #8a909a;
+  --accent: #1f6fd1;
+  --on-accent: #ffffff;
+  --ok: #1d8a57;
+  --danger: #c8372a;
+  --tint: #e4eefb;
+  --panel: #f2f3f5;
+  --panel-2: #e7e9ed;
+  --soft: #3d434d;
+  --bar: rgb(255 255 255 / 0.94);
+  --shade: rgb(0 0 0 / 0.12);
+  color-scheme: light;
+}
+
+:root[data-theme="eink"] {
+  --bg: #ecebe4;
+  --surface: transparent;
+  --surface-2: rgb(27 27 27 / 0.06);
+  --line: #1b1b1b;
+  --text: #1b1b1b;
+  --dim: #1b1b1b;
+  --faint: #1b1b1b;
+  --accent: #1b1b1b;
+  --on-accent: #ecebe4;
+  --ok: #1b1b1b;
+  --danger: #1b1b1b;
+  --tint: transparent;
+  --panel: transparent;
+  --panel-2: rgb(27 27 27 / 0.06);
+  --soft: #1b1b1b;
+  --bar: #ecebe4;
+  --shade: transparent;
+  --font: "IBM Plex Sans", system-ui, sans-serif;
+  --serif: "Literata Variable", Georgia, serif;
+  --ink-contrast: 1.1;
+  --paper: radial-gradient(rgb(0 0 0 / 0.035) 1px, transparent 1.2px), radial-gradient(rgb(0 0 0 / 0.025) 1px, transparent 1.2px);
+  color-scheme: light;
+}
+:root[data-theme="eink"][data-contrast="soft"] {
+  --ink-contrast: 0.92;
+}
+:root[data-theme="eink"][data-contrast="sharp"] {
+  --ink-contrast: 1.35;
+}
+
+/* ---------- Colori scritti a mano nel tema scuro → variabili (chiaro ed e-reader) ---------- */
+
+:root:is([data-theme="light"], [data-theme="eink"]) :is(.tabbar, .reader-top, .reader-bottom) {
+  background: var(--bar);
+}
+:root:is([data-theme="light"], [data-theme="eink"]) :is(.dl-progress, .shelf-chip, .lang-chip.lang-it, .source-option[aria-checked="true"], .sd-author-more, .sd-tag.is-it) {
+  background: var(--tint);
+}
+:root:is([data-theme="light"], [data-theme="eink"]) :is(.sd-cover, .sd-cta-dl, .sd-facts, .sd-where, .sd-genre, .sd-square, .sheet.arc-sheet, .sd-chapters) {
+  background: var(--panel);
+}
+:root:is([data-theme="light"], [data-theme="eink"]) :is(.sd-tag.is-other, .sd-progress-bar, .sd-lang, .arc-seg button[aria-checked="true"], .switch, .hot-dots span, .sk) {
+  background: var(--panel-2);
+}
+:root:is([data-theme="light"], [data-theme="eink"]) :is(.lang-chip.lang-other, .cover-lang.is-other, .sd-tag.is-other, .sd-chip, .sd-lang, .sd-plot, .sd-genre, .sd-filter-btn, .sd-square, .arc-seg button, .sync-hero.is-wait .sync-hero-icon, .sync-fix p, .sd-chapter-title) {
+  color: var(--soft);
+}
+:root:is([data-theme="light"], [data-theme="eink"]) :is(.sd-cta, .sd-chip[aria-pressed="true"], .arc-primary, .sync-badge-count) {
+  color: var(--on-accent);
+}
+:root:is([data-theme="light"], [data-theme="eink"]) :is(.coll-num, .genre-rating, .trending-rank, .welcome-add, .cover-tag) {
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  color: var(--text);
+}
+:root:is([data-theme="light"], [data-theme="eink"]) .sd-volume.is-done .sd-volume-bar i {
+  background: color-mix(in srgb, var(--accent) 55%, var(--bg));
+}
+:root:is([data-theme="light"], [data-theme="eink"]) :is(.suggestions, .az-seeking, .select-bar, .toast, .dialog, .sheet, .cover-badge) {
+  box-shadow: 0 8px 24px var(--shade);
+}
+:root:is([data-theme="light"], [data-theme="eink"]) .sheet-backdrop {
+  background: rgb(0 0 0 / 0.25);
+}
+:root:is([data-theme="light"], [data-theme="eink"]) .vertical img {
+  background: var(--panel-2);
+}
+:root[data-theme="light"] .reader {
+  background: #ffffff;
+}
+:root[data-theme="light"] .cover-viewer {
+  background: rgb(255 255 255 / 0.96);
+}
+:root[data-theme="light"] .cover-viewer-close {
+  background: var(--surface-2);
+}
+
+/* ---------- E-reader: base ---------- */
+
+:root[data-theme="eink"] body {
+  background-color: var(--bg);
+}
+:root[data-theme="eink"].ink-grain :is(body, .tabbar, .sd-top, .sd-tabs, .library-row, .sheet, .reader, .reader-top, .reader-bottom) {
+  background-image: var(--paper);
+  background-size: 3px 3px, 5px 5px;
+  background-position: 0 0, 1px 2px;
+}
+:root[data-theme="eink"] * {
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  text-shadow: none !important;
+}
+:root[data-theme="eink"].ink-gray img {
+  filter: grayscale(1) contrast(var(--ink-contrast));
+}
+:root[data-theme="eink"].ink-still *:not(.ink-flash),
+:root[data-theme="eink"].ink-still *:not(.ink-flash)::before,
+:root[data-theme="eink"].ink-still *:not(.ink-flash)::after {
+  animation-duration: 0s !important;
+  transition-duration: 0s !important;
+}
+:root[data-theme="eink"] :is(h1, .brand, .topbar-title, .sd-title, .resume-title, .resume-mini-title, .series-card-title, .series-row .series-card-title, .sd-volume-name, .sd-chapter-title, .reader-heading strong, .settings-label, .rank-title, .section-title) {
+  font-family: var(--serif);
+}
+:root[data-theme="eink"] .cover {
+  border: 1px solid var(--line);
+  border-radius: 0;
+}
+:root[data-theme="eink"] .bar {
+  height: 6px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+}
+:root[data-theme="eink"] .bar i {
+  border-radius: 0;
+  background: var(--line);
+}
+:root[data-theme="eink"] .switch {
+  border: 1.5px solid var(--line);
+  background: transparent;
+}
+:root[data-theme="eink"] .switch.is-on {
+  background: var(--line);
+}
+:root[data-theme="eink"] :is(.btn-primary, .resume-cta) {
+  border-radius: 3px;
+}
+
+/* ---------- E-reader: barra in basso ---------- */
+
+:root[data-theme="eink"] .tabbar {
+  height: calc(58px + var(--safe-b));
+  border-top: 1.5px solid var(--line);
+}
+:root[data-theme="eink"] .tab {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text);
+}
+:root[data-theme="eink"] .tab > svg,
+:root[data-theme="eink"] .tab-icon > svg {
+  display: none;
+}
+:root[data-theme="eink"] .tab-icon {
+  position: absolute;
+  top: 8px;
+  right: 18%;
+}
+:root[data-theme="eink"] .tab-badge {
+  background: var(--line);
+  color: var(--on-accent);
+}
+:root[data-theme="eink"] .tab.active {
+  font-weight: 600;
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* ---------- E-reader: Libreria ---------- */
+
+:root[data-theme="eink"] .page > .topbar:first-child {
+  height: 56px;
+  min-height: 56px;
+  margin: calc(-1 * (var(--safe-t) + 8px)) calc(-1 * var(--pad)) 18px;
+  padding: calc(var(--safe-t)) 6px 0 var(--pad);
+  border-bottom: 1.5px solid var(--line);
+  box-sizing: content-box;
+}
+:root[data-theme="eink"] .brand-logo {
+  display: none;
+}
+:root[data-theme="eink"] .brand {
+  padding-left: 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+:root[data-theme="eink"] .sync-badge {
+  height: auto;
+  padding: 0;
+  background: none;
+  color: var(--text);
+}
+:root[data-theme="eink"] .sync-badge .sync-badge-icon,
+:root[data-theme="eink"] .sync-badge .sync-badge-count {
+  display: none;
+}
+:root[data-theme="eink"] .sync-badge .sync-badge-label {
+  max-width: none;
+  margin: 0;
+  opacity: 1;
+  font-size: 12px;
+  font-weight: 500;
+}
+:root[data-theme="eink"] .resume-section {
+  margin-bottom: 14px;
+}
+:root[data-theme="eink"] :is(.resume-kicker, .library-tabs button, .settings-group-title) {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+:root[data-theme="eink"] .resume-kicker {
+  margin: 0 0 10px;
+}
+:root[data-theme="eink"] :is(.resume-featured, .resume-card) {
+  gap: 14px;
+  padding: 12px;
+  border: 1.5px solid var(--line);
+  border-radius: 4px;
+  background: transparent;
+}
+:root[data-theme="eink"] :is(.resume-featured-cover, .resume-card-cover, .resume-mini-cover) {
+  border: 1px solid var(--line);
+  border-radius: 0;
+}
+:root[data-theme="eink"] .resume-featured-cover {
+  width: 72px;
+  height: 108px;
+}
+:root[data-theme="eink"] .resume-title {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+:root[data-theme="eink"] .resume-meta {
+  font-family: var(--serif);
+  font-size: 14px;
+  color: var(--text);
+}
+:root[data-theme="eink"] .resume-progress {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+:root[data-theme="eink"] .resume-cta {
+  background: var(--line);
+  color: var(--on-accent);
+}
+:root[data-theme="eink"] .library-tabs button {
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+:root[data-theme="eink"] .library-tabs button[aria-selected="true"] {
+  background: none;
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 5px;
+  text-decoration-thickness: 2px;
+}
+:root[data-theme="eink"] .library-row-btn {
+  border: 0;
+  background: none;
+  color: var(--text);
+}
+:root[data-theme="eink"] .series-card-title {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+:root[data-theme="eink"] .series-card-meta {
+  font-size: 11px;
+  color: var(--text);
+}
+
+/* ---------- E-reader: pagina della serie ---------- */
+
+:root[data-theme="eink"] .sd-top {
+  padding-top: var(--safe-t);
+  border-bottom: 1.5px solid var(--line);
+}
+:root[data-theme="eink"] .sd-tabs {
+  top: calc(var(--safe-t) + 52px);
+}
+:root[data-theme="eink"] .sd-top-btn:last-child {
+  width: auto;
+  margin-left: 4px;
+}
+.sd-lib-text {
+  display: grid;
+  place-items: center;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1.5px solid var(--line);
+  border-radius: 3px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+:root[data-theme="eink"] .sd-top-btn {
+  color: var(--text);
+}
+:root[data-theme="eink"] .sd-head {
+  gap: 16px;
+  margin: 18px 0 16px;
+}
+:root[data-theme="eink"] :is(.sd-cover, .sd-cover-btn .sd-cover) {
+  width: 96px;
+  height: 144px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+}
+:root[data-theme="eink"] .sd-head .sd-info {
+  gap: 5px;
+}
+:root[data-theme="eink"] .sd-head .sd-info .sd-title {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+:root[data-theme="eink"] .sd-author {
+  font-family: var(--serif);
+  font-size: 14px;
+  font-style: italic;
+  font-weight: 400;
+  color: var(--text);
+}
+:root[data-theme="eink"] .sd-author-more {
+  font-style: normal;
+  border: 1px solid var(--line);
+}
+:root[data-theme="eink"] .sd-meta {
+  font-size: 12px;
+  color: var(--text);
+}
+:root[data-theme="eink"] .sd-rating svg {
+  color: var(--text);
+}
+:root[data-theme="eink"] .sd-head-progress .sd-bar-line {
+  display: none;
+}
+:root[data-theme="eink"] :is(.sd-progress-bar, .sd-volume-bar) {
+  height: 6px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+}
+:root[data-theme="eink"] .sd-volume-bar {
+  height: 5px;
+}
+:root[data-theme="eink"] :is(.sd-progress-bar, .sd-volume-bar) i,
+:root[data-theme="eink"] .sd-volume.is-done .sd-volume-bar i {
+  background: var(--line);
+}
+:root[data-theme="eink"] .sd-pct {
+  font-weight: 600;
+  color: var(--text);
+}
+:root[data-theme="eink"] .sd-cta-row {
+  gap: 8px;
+  margin-bottom: 16px;
+}
+:root[data-theme="eink"] .sd-cta {
+  justify-content: center;
+  height: 48px;
+  border-radius: 3px;
+  background: var(--line);
+  color: var(--on-accent);
+}
+:root[data-theme="eink"] .sd-cta > svg,
+:root[data-theme="eink"] .sd-cta > span {
+  display: none;
+}
+:root[data-theme="eink"] .sd-cta b {
+  flex: none;
+  font-family: var(--serif);
+  font-size: 16px;
+  font-weight: 600;
+}
+:root[data-theme="eink"] .sd-cta-dl {
+  width: 48px;
+  height: 48px;
+  border: 1.5px solid var(--line);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--text);
+}
+:root[data-theme="eink"] .sd-tabs {
+  border-bottom: 1px solid var(--line);
+}
+:root[data-theme="eink"] .sd-tabs-scroll {
+  gap: 22px;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+:root[data-theme="eink"] .sd-tabs-scroll {
+  padding-left: var(--pad);
+}
+:root[data-theme="eink"] .sd-tabs-scroll button,
+:root[data-theme="eink"] .sd-tabs-scroll button:first-child {
+  margin-left: 0;
+  padding: 0;
+}
+:root[data-theme="eink"] .sd-tabs-scroll button {
+  height: 40px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text);
+}
+:root[data-theme="eink"] .sd-tabs-scroll button[aria-selected="true"] {
+  border-bottom: 3px solid var(--line);
+  font-weight: 600;
+}
+:root[data-theme="eink"] .sd-square {
+  border: 1.5px solid var(--line);
+  border-radius: 3px;
+  color: var(--text);
+}
+:root[data-theme="eink"] .sd-volume-name {
+  font-size: 17px;
+  font-weight: 700;
+}
+:root[data-theme="eink"] .sd-volume-meta {
+  color: var(--text);
+}
+:root[data-theme="eink"] .sd-volume-sub {
+  font-family: var(--serif);
+  font-size: 13px;
+  font-style: italic;
+  color: var(--text);
+}
+:root[data-theme="eink"] .sd-volume-toggle > svg {
+  display: none;
+}
+:root[data-theme="eink"] .sd-volume.has-sub .sd-volume-toggle {
+  padding: 12px 0 10px;
+}
+:root[data-theme="eink"] .sd-volume-text {
+  gap: 4px;
+}
+:root[data-theme="eink"] .sd-volume .sd-bar-row {
+  gap: 10px;
+  margin-top: 4px;
+}
+:root[data-theme="eink"] .sd-chapters {
+  padding-left: var(--pad);
+  background: transparent;
+}
+:root[data-theme="eink"] .sd-chapter .sd-circle {
+  width: 28px;
+  justify-content: start;
+}
+:root[data-theme="eink"] .sd-chapter .sd-circle svg {
+  width: 17px;
+  height: 17px;
+}
+:root[data-theme="eink"] .resume-carousel li {
+  width: 100%;
+}
+:root[data-theme="eink"] .resume-card-cover {
+  width: 72px;
+  height: 108px;
+}
+:root[data-theme="eink"] .resume-card .resume-meta + .resume-meta {
+  display: none;
+}
+:root[data-theme="eink"] .library-row {
+  margin: 8px 0 10px;
+  border-bottom: 0;
+  background-color: var(--bg);
+}
+:root[data-theme="eink"] .sd-chapter {
+  height: 46px;
+  border-bottom: 1px dotted var(--line);
+}
+:root[data-theme="eink"] .sd-chapter-main {
+  height: 46px;
+}
+:root[data-theme="eink"] .sd-chapter-title {
+  font-size: 15px;
+  color: var(--text);
+}
+:root[data-theme="eink"] .sd-chapter.is-read .sd-chapter-title {
+  color: var(--text);
+}
+:root[data-theme="eink"] .sd-page {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+:root[data-theme="eink"] .sd-chapter .sd-circle svg circle {
+  stroke: var(--line);
+}
+:root[data-theme="eink"] :is(.sd-chapter, .sd-volume-head) .sd-circle svg circle[fill] {
+  fill: var(--line);
+}
+:root[data-theme="eink"] .sd-dl {
+  color: var(--text);
+}
+:root[data-theme="eink"] .new-badge {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+}
+
+/* ---------- E-reader: lettore ---------- */
+
+:root[data-theme="eink"] .reader {
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg);
+}
+:root[data-theme="eink"] .reader :is(.reader-top, .reader-bottom) {
+  position: relative;
+  transform: none;
+  opacity: 1;
+  pointer-events: auto;
+  transition: none;
+}
+:root[data-theme="eink"] .reader-top {
+  min-height: 48px;
+  padding: calc(var(--safe-t)) 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+:root[data-theme="eink"] .reader-heading strong {
+  font-size: 14px;
+  font-weight: 700;
+}
+:root[data-theme="eink"] .reader-heading span {
+  color: var(--text);
+}
+:root[data-theme="eink"] .reader .icon-btn,
+:root[data-theme="eink"] .reader .icon-btn.is-on {
+  color: var(--text);
+}
+:root[data-theme="eink"] .reader-aa {
+  font-family: var(--serif);
+  font-size: 17px;
+  font-weight: 600;
+}
+:root[data-theme="eink"] .reader :is(.paged, .vertical) {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+:root[data-theme="eink"] .reader .paged {
+  padding: 14px 18px;
+}
+:root[data-theme="eink"] .reader .paged img {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  border: 1px solid var(--line);
+  background: #f4f3ee;
+}
+:root[data-theme="eink"] .ink-footer {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 10px 18px calc(var(--safe-b) + 16px);
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}
+.ink-ticks {
+  display: grid;
+  gap: 2px;
+  height: 6px;
+}
+.ink-ticks button {
+  min-width: 0;
+  height: 6px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+}
+.ink-ticks button.is-read {
+  background: var(--line);
+}
+.ink-pageline {
+  display: flex;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+/* Il refresh dell'inchiostro: nero, poi bianco, poi la pagina nuova */
+.ink-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  animation: ink-flash 0.24s steps(1, end) forwards;
+}
+@keyframes ink-flash {
+  0% {
+    background: #111;
+  }
+  40% {
+    background: #fbfbf8;
+  }
+  80% {
+    background: transparent;
+  }
+  100% {
+    background: transparent;
+  }
+}
+
+/* ---------- Impostazioni › Aspetto ---------- */
+
+.appearance-top {
+  display: flex;
+  align-items: center;
+  height: 52px;
+  margin: 0 -10px;
+}
+.appearance-top h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+.appearance-section {
+  padding-top: 18px;
+}
+.appearance-section + .appearance-section {
+  padding-top: 24px;
+}
+.appearance-kicker {
+  margin: 0 0 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.appearance-section.is-ink .appearance-kicker {
+  margin-bottom: 4px;
+}
+.appearance-themes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.appearance-themes button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+.appearance-themes button[aria-checked="true"] {
+  border: 2px solid var(--accent);
+  font-weight: 700;
+}
+.appearance-swatch {
+  width: 100%;
+  height: 54px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.appearance-swatch.is-dark {
+  background: #141518;
+}
+.appearance-swatch.is-light {
+  background: #ffffff;
+}
+.appearance-swatch.is-eink {
+  background-color: #ecebe4;
+  background-image: radial-gradient(rgb(0 0 0 / 0.035) 1px, transparent 1.2px), radial-gradient(rgb(0 0 0 / 0.025) 1px, transparent 1.2px);
+  background-size: 3px 3px, 5px 5px;
+  background-position: 0 0, 1px 2px;
+}
+.appearance-rows {
+  display: flex;
+  flex-direction: column;
+}
+.appearance-rows button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px dotted var(--line);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+.appearance-row-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.appearance-row-label {
+  font-family: var(--serif, var(--font));
+  font-size: 16px;
+  font-weight: 600;
+  line-height: normal;
+}
+.appearance-row-sub {
+  font-size: 12px;
+  line-height: 1.35;
+}
+.appearance-switch {
+  flex: none;
+  display: flex;
+  justify-content: flex-start;
+  width: 44px;
+  height: 24px;
+  padding: 2px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+}
+.appearance-switch.is-on {
+  justify-content: flex-end;
+  background: var(--line);
+}
+.appearance-switch span {
+  width: 17px;
+  height: 17px;
+  border: 1.5px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg);
+}
+.appearance-contrast {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1.5px solid var(--line);
+  border-radius: 3px;
+  font-size: 13px;
+}
+.appearance-contrast button {
+  height: 40px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+}
+.appearance-contrast button[aria-checked="true"] {
+  background: var(--line);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+/* Nel mockup il tema e-reader ha la sua testata con il bordo sotto e il segno di scelta spesso */
+:root[data-theme="eink"] .appearance-top {
+  margin: calc(-1 * (var(--safe-t) + 8px)) calc(-1 * var(--pad)) 0;
+  padding: var(--safe-t) 6px 0;
+  border-bottom: 1.5px solid var(--line);
+  box-sizing: content-box;
+}
+:root[data-theme="eink"] .appearance-themes button {
+  border-radius: 3px;
+}
+:root[data-theme="eink"] .appearance-themes button[aria-checked="true"] {
+  border: 3px solid var(--line);
+}
+:root[data-theme="eink"] .appearance-swatch {
+  border-radius: 0;
+}
+:root[data-theme="eink"] .appearance-kicker {
+  color: var(--text);
+}
+.appearance-kicker,
+.appearance-themes button {
+  line-height: normal;
+}
+:root[data-theme="eink"] .appearance-themes button {
+  font-family: var(--serif);
+}
+/* La carta copre tutto lo schermo, anche sotto pagine corte */
+:root[data-theme="eink"] {
+  background-color: var(--bg);
+}
+:root[data-theme="eink"].ink-grain {
+  background-image: var(--paper);
+  background-size: 3px 3px, 5px 5px;
+  background-position: 0 0, 1px 2px;
+}

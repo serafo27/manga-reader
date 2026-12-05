@@ -33,6 +33,7 @@ import { fetchSeries, isMdId, unlinkMd } from "../lib/sources";
 import { SourceSheet } from "../components/SourceSheet";
 import { Sheet } from "../components/Sheet";
 import { CoverViewer } from "../components/CoverViewer";
+import { useAppearance } from "../lib/theme";
 import { imageSrc } from "../lib/mangadex";
 
 /** Scarica la serie dal sito e la salva; senza rete usa la copia locale */
@@ -171,6 +172,7 @@ export function SeriesPage() {
   const [remote, setRemote] = useState<RemoteProgress>();
   const [authorsOpen, setAuthorsOpen] = useState(false);
   const [coverOpen, setCoverOpen] = useState(false);
+  const ink = useAppearance().theme === "eink";
   // Si chiede subito al proxy se fa le anteprime, così il tocco su Condividi non aspetta la rete
   useEffect(() => {
     void previewBase();
@@ -443,7 +445,7 @@ export function SeriesPage() {
           aria-label={inLibrary ? "Togli dalla libreria" : "Aggiungi alla libreria"}
           onClick={() => setInLibrary(series, !inLibrary)}
         >
-          <LibraryIcon />
+          {ink ? <span className="sd-lib-text">{inLibrary ? "In libreria ✓" : "Aggiungi"}</span> : <LibraryIcon />}
         </button>
       </header>
 
@@ -467,6 +469,15 @@ export function SeriesPage() {
               di {authors[0]} <span className="sd-author-more">+{authors.length - 1}</span>
             </button>
           )}
+          {ink ? (
+            <>
+              <span className="sd-meta">{[series.type, series.status, series.year, series.rating && `★ ${series.rating}`].filter(Boolean).join(" · ")}</span>
+              <span className="sd-meta">
+                {series.volumes.length} {series.volumes.length === 1 ? "volume" : "volumi"} · {chapters.length} {chapters.length === 1 ? "capitolo" : "capitoli"}
+              </span>
+            </>
+          ) : (
+            <>
           <span className="sd-meta">{[series.type, series.status, series.year].filter(Boolean).join(" · ")}</span>
           <span className="sd-meta sd-rating">
             {series.rating && (
@@ -478,6 +489,8 @@ export function SeriesPage() {
             )}
             {series.volumes.length} {series.volumes.length === 1 ? "volume" : "volumi"} · {chapters.length} cap.
           </span>
+            </>
+          )}
           {chapters.length > 0 && (
             <div className="sd-head-progress" aria-label={`Letti ${readCount} capitoli su ${chapters.length}`}>
               <ProgressText read={readCount} total={chapters.length} />
@@ -494,7 +507,9 @@ export function SeriesPage() {
             <button className="sd-cta" onClick={() => navigate(`/read/${id}/${slug}/${startChapter.id}`)}>
               <PlayIcon />
               <b>
-                {ctaVerb}: {lowerFirst(startChapter.title)}
+                {ctaVerb}
+                {ink ? " · " : ": "}
+                {lowerFirst(startChapter.title)}
               </b>
               <span>
                 {resume && resumePage > 0

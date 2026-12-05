@@ -42,6 +42,9 @@ import { useAsync, useDb } from "../lib/hooks";
 import { checkProxy, fetchMe } from "../lib/proxy";
 import { wakeLockSupported } from "../lib/wakeLock";
 import { timeAgo, useSyncStatus } from "../lib/sync";
+import { useAppearance } from "../lib/theme";
+
+const THEME_LABEL = { dark: "Scuro", light: "Chiaro", eink: "E-reader" } as const;
 
 interface Choice<T extends string> {
   id: T;
@@ -108,6 +111,7 @@ export function Settings() {
   const [backupMsg, setBackupMsg] = useState<{ text: string; error?: boolean }>();
   const [busy, setBusy] = useState(false);
   const sync = useSyncStatus();
+  const appearance = useAppearance();
 
   /** Rilegge le preferenze dopo un'importazione, che può averle cambiate */
   function reloadPrefs() {
@@ -188,6 +192,10 @@ export function Settings() {
           valueTone={!sync.enabled ? undefined : sync.state === "error" ? "danger" : sync.state === "offline" ? undefined : "ok"}
           onClick={() => navigate("/settings/sync")}
         />
+      </Group>
+
+      <Group title="Aspetto">
+        <Row icon="sun" label="Tema" value={THEME_LABEL[appearance.theme]} onClick={() => navigate("/settings/aspetto")} />
       </Group>
 
       <Group title="Lettura" note="Dal lettore puoi sempre scegliere una modalità diversa per una singola serie.">

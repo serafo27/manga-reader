@@ -1,6 +1,7 @@
 // La sezione "Riprendi" della libreria: le ultime serie lette, in due stili a scelta nelle impostazioni
 import { Link } from "react-router-dom";
 import type { ResumeStyle } from "../lib/config";
+import { useAppearance } from "../lib/theme";
 import type { LongPressHandlers } from "../lib/longPress";
 import { imageSrc } from "../lib/mangadex";
 
@@ -60,13 +61,15 @@ export function Resume({
   /** Pressione prolungata su una voce (menu della copertina) */
   press?: (r: ResumeItem) => LongPressHandlers | Record<string, never>;
 }) {
+  // Nel tema e-reader l'etichetta è quella del mockup
+  const kicker = useAppearance().theme === "eink" ? "Continua a leggere" : "Riprendi";
   if (items.length === 0) return null;
 
   if (style === "carousel") {
     return (
       <section className="resume-section" aria-labelledby="resume-title">
         <h2 className="resume-kicker" id="resume-title">
-          Riprendi
+          {kicker}
         </h2>
         <ul className="resume-carousel">
           {items.map((r) => (

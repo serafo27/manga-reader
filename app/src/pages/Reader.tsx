@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Icon } from "../components/Icon";
+import { useAppearance } from "../lib/theme";
 import { Sheet } from "../components/Sheet";
 import { useScrollLock } from "../lib/scrollLock";
 import {
@@ -228,11 +229,13 @@ export function Reader() {
     return () => clearTimeout(t);
   }, [toast]);
 
+  const appearance = useAppearance();
+  const ink = appearance.theme === "eink";
   const exit = () => navigate(`/series/${id}/${slug}`, { replace: true });
   const title = data?.series?.title ?? "";
 
   return (
-    <div className={`reader light-${light}${chrome ? " show-chrome" : ""}`}>
+    <div className={`reader light-${light}${chrome || ink ? " show-chrome" : ""}${ink ? " is-ink" : ""}`}>
       <header className="reader-top">
         <button className="icon-btn" onClick={exit} aria-label="Chiudi il reader">
           <Icon name="close" size={20} />
@@ -244,6 +247,7 @@ export function Reader() {
             {data?.offline ? ", offline" : ""}
           </span>
         </div>
+        {!ink && (
         <button
           className={`icon-btn${enhance ? " is-on" : ""}`}
           onClick={() => {
@@ -257,6 +261,7 @@ export function Reader() {
         >
           <Icon name="enhance" size={20} />
         </button>
+        )}
         <button
           className={`icon-btn${currentBookmark ? " is-on" : ""}`}
           onClick={toggleBookmark}
@@ -273,7 +278,7 @@ export function Reader() {
           aria-haspopup="dialog"
           aria-expanded={sheet}
         >
-          <Icon name="settings" size={20} />
+          {ink ? <span className="reader-aa">Aa</span> : <Icon name="settings" size={20} />}
         </button>
       </header>
 
@@ -315,7 +320,37 @@ export function Reader() {
           />
         ))}
 
-      {data && (
+      {data && ink && appearance.flash && prefs.readerMode === "paged" && <div key={`flash-${page}`} className="ink-flash" aria-hidden="true" />}
+
+      {data && ink && (
+        <footer className="reader-bottom ink-footer">
+          <div className="ink-ticks" style={{ gridTemplateColumns: `repeat(${sources.length}, minmax(0, 1fr))` }}>
+            {sources.map((_, i) => (
+              <button
+                key={i}
+                className={i <= page ? "is-read" : undefined}
+                onClick={() => {
+                  setPage(i);
+                  if (prefs.readerMode === "vertical") document.getElementById(`p${i}`)?.scrollIntoView();
+                }}
+                aria-label={`Vai a pagina ${i + 1}`}
+              />
+            ))}
+          </div>
+          <div className="ink-pageline">
+            <span>
+              Pagina {page + 1} di {sources.length}
+            </span>
+            <span>
+              {sources.length - page - 1 === 0
+                ? "Ultima pagina"
+                : `${sources.length - page - 1} ${sources.length - page - 1 === 1 ? "pagina" : "pagine"} alla fine`}
+            </span>
+          </div>
+        </footer>
+      )}
+
+      {data && !ink && (
         <footer className="reader-bottom">
           <button className="icon-btn" disabled={!prev} onClick={() => goChapter(prev)} aria-label="Capitolo precedente">
             <Icon name="prev" size={20} />
